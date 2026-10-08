@@ -14,12 +14,18 @@ export default function DocumentOrdonnance({ o, patient, praticien, cabinet }: a
   const age = dn ? Math.floor((Date.now() - dn.getTime()) / (365.25 * 24 * 3600 * 1000)) : null
   const adresse = cabinet?.adresse || [praticien?.adresse, [praticien?.code_postal, praticien?.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')
   const nomPraticien = [praticien?.prenom, praticien?.nom].filter(Boolean).join(' ')
+  const remplir = (t: any) => {
+    const civ2 = patient?.sexe === 'M' ? 'M.' : patient?.sexe === 'F' ? 'Mme' : ''
+    const nomP = [civ2, patient?.nom ? String(patient.nom).toUpperCase() : '', patient?.prenom].filter(Boolean).join(' ') || '[patient]'
+    const dateTxt = o.date_ordonnance ? new Date(String(o.date_ordonnance).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+    return String(t || '').replace(/\{patient\}/g, nomP).replace(/\{date\}/g, dateTxt).replace(/\{praticien\}/g, [praticien?.prenom, praticien?.nom].filter(Boolean).join(' ')).replace(/\{e\}/g, patient?.sexe === 'F' ? 'e' : patient?.sexe === 'M' ? '' : '(e)')
+  }
   const signature = SIGNATURE_B64 ? (String(SIGNATURE_B64).startsWith('data:') ? SIGNATURE_B64 : 'data:image/png;base64,' + SIGNATURE_B64) : null
 
   const bloc = (liste: any[]) => liste.map((l: any, i: number) => (
     <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 18 }}>
       {(l.produit || '').trim() && <div style={{ fontWeight: 700, fontSize: 15, color: C.ink, letterSpacing: '0.01em' }}>{l.produit}</div>}
-      {(l.posologie || '').trim() && <div style={{ whiteSpace: 'pre-line', fontSize: 14.5 }}>{l.posologie}</div>}
+      {(l.posologie || '').trim() && <div style={{ whiteSpace: 'pre-line', fontSize: 14.5 }}>{remplir(l.posologie)}</div>}
     </div>
   ))
   const zone = (titre: string, sous: string, contenu: any) => (
@@ -50,7 +56,7 @@ export default function DocumentOrdonnance({ o, patient, praticien, cabinet }: a
         </div>
       </div>
 
-      <div style={{ textAlign: 'center', fontFamily: SERIF, fontSize: 28, color: C.ink, letterSpacing: '0.08em' }}>ORDONNANCE</div>
+      <div style={{ textAlign: 'center', fontFamily: SERIF, fontSize: 28, color: C.ink, letterSpacing: '0.08em' }}>{o.format === 'attestation' ? 'ATTESTATION DE PRÉSENCE' : 'ORDONNANCE'}</div>
 
       <div style={{ flex: 1 }}>
         {o.format === 'ald' ? (
@@ -59,7 +65,7 @@ export default function DocumentOrdonnance({ o, patient, praticien, cabinet }: a
             {zone("Prescriptions sans rapport avec l'affection de longue durée", '(maladies intercurrentes)', bloc(hors))}
           </>
         ) : bloc(lignes)}
-        {(o.mentions || '').trim() && <div style={{ whiteSpace: 'pre-line', fontSize: 13, color: C.brun, marginTop: 6 }}>{o.mentions}</div>}
+        {(o.mentions || '').trim() && <div style={{ whiteSpace: 'pre-line', fontSize: 13, color: C.brun, marginTop: 6 }}>{remplir(o.mentions)}</div>}
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

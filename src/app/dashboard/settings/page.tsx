@@ -268,6 +268,7 @@ function SettingsContent() {
                 <button onClick={() => addTarif(ci)} style={{ fontSize: '12px', color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}>+ Ajouter un acte</button>
               </div>
               <p style={{ fontSize: '12px', color: 'var(--fg-3)', marginBottom: '12px' }}>La couleur Doctolib sert à reconnaître l'acte dans tes captures d'agenda (ex. : vert clair, violet).</p>
+              <a href="/dashboard/settings/motifs" style={{ display: 'inline-block', fontSize: 13, color: 'var(--accent)', marginBottom: 10 }}>Remplir les couleurs automatiquement depuis une capture Doctolib</a>
               {cab.tarifs.map((t, ti) => (
                 <div key={ti} style={{ display: 'flex', gap: '10px', marginBottom: '8px', alignItems: 'center' }}>
                   <input value={t.designation} onChange={e => updateTarif(ci, ti, 'designation', e.target.value)} placeholder="Soin de pédicurie" style={{ ...inputStyle, flex: 3 }} />

@@ -103,8 +103,9 @@ export default function EditeurOrdonnance() {
             </label>
             <div className="or-champ">Format
               <div className="or-seg">
-                <button type="button" aria-pressed={o.format !== 'ald'} onClick={() => maj({ format: 'simple' })}>Simple</button>
+                <button type="button" aria-pressed={o.format !== 'ald' && o.format !== 'attestation'} onClick={() => maj({ format: 'simple' })}>Simple</button>
                 <button type="button" aria-pressed={o.format === 'ald'} onClick={() => maj({ format: 'ald' })}>ALD, deux zones</button>
+                <button type="button" aria-pressed={o.format === 'attestation'} onClick={() => maj({ format: 'attestation' })}>Attestation</button>
               </div>
             </div>
           </div>

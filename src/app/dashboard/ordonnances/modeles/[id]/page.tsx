@@ -70,8 +70,9 @@ export default function EditeurModele() {
             </label>
             <div className="or-champ">Format
               <div className="or-seg">
-                <button type="button" aria-pressed={m.format !== 'ald'} onClick={() => maj({ format: 'simple' })}>Simple</button>
+                <button type="button" aria-pressed={m.format !== 'ald' && m.format !== 'attestation'} onClick={() => maj({ format: 'simple' })}>Simple</button>
                 <button type="button" aria-pressed={m.format === 'ald'} onClick={() => maj({ format: 'ald' })}>ALD, deux zones</button>
+                <button type="button" aria-pressed={m.format === 'attestation'} onClick={() => maj({ format: 'attestation' })}>Attestation</button>
               </div>
             </div>
           </div>

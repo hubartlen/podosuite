@@ -7,14 +7,14 @@ type Cabinet = { id: string; nom: string; retrocession: number | null; tarifs: T
 type Acte = { designation: string; quantite: number; prix_unitaire: number }
 type Facture = {
   id: string; numero: string; date_facture: string; patient_nom: string | null; mode_paiement: string | null
-  total: number; cabinet: string | null; statut: string | null; source: string | null; actes: Acte[] | null; patient_id?: string | null
+  total: number; cabinet: string | null; statut: string | null; source: string | null; actes: Acte[] | null; patient_id?: string | null; present?: boolean | null
 }
 
 const MOIS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']
 const JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi']
 const JOURS_COURTS = ['Di','Lu','Ma','Me','Je','Ve','Sa']
 const PAIEMENTS = ['Carte bancaire','Espèces','Chèque','Virement','Tiers payant']
-const COLONNES = 'id, numero, date_facture, patient_nom, mode_paiement, total, cabinet, statut, source, actes, patient_id'
+const COLONNES = 'id, numero, date_facture, patient_nom, mode_paiement, total, cabinet, statut, source, actes, patient_id, present'
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const euros = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
@@ -192,6 +192,20 @@ export default function JournalRecettes() {
     setFactures(fs => fs.filter(x => x.id !== f.id))
   }
 
+  const basculerPresence = async (f: any) => {
+    const v = f.present === true ? null : true
+    modifierLocal(f.id, { present: v } as any)
+    const { error } = await createClient().from('factures').update({ present: v }).eq('id', f.id)
+    if (error) { modifierLocal(f.id, { present: f.present } as any); setEtat('Erreur : ' + error.message) }
+  }
+  const toutValider = async () => {
+    const ids = lignesJour.filter((f: any) => f.statut !== 'annulee' && f.present !== true).map((f: any) => f.id)
+    if (!ids.length) return
+    ids.forEach((id: string) => modifierLocal(id, { present: true } as any))
+    const { error } = await createClient().from('factures').update({ present: true }).in('id', ids)
+    setEtat(error ? 'Erreur : ' + error.message : ids.length + (ids.length > 1 ? ' présences validées' : ' présence validée'))
+  }
+
   const facturer = async (liste: Facture[]) => {
     const aFaire = liste.filter(f => f.statut !== 'annulee')
     if (!aFaire.length) return
@@ -266,7 +280,7 @@ export default function JournalRecettes() {
         .jr-principal{border:none;background:var(--ink);color:var(--lin);border-radius:8px;padding:11px 18px;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer}
         .jr-principal:hover{background:var(--brun)}
 
-        .jr-ligne{display:grid;grid-template-columns:minmax(150px,1.5fr) 130px minmax(160px,1.4fr) 140px 104px 92px;gap:6px;align-items:center;padding:5px 6px;border-radius:6px}
+        .jr-ligne{display:grid;grid-template-columns:minmax(150px,1.5fr) 130px minmax(160px,1.4fr) 140px 104px 124px;gap:6px;align-items:center;padding:5px 6px;border-radius:6px}
         .jr-ligne + .jr-ligne{margin-top:2px}
         .jr-ligne:not(.jr-titres):hover{background:var(--lin)}
         .jr-titres{font-size:12px;color:var(--taupe);padding-bottom:8px;border-bottom:1px solid var(--lin);border-radius:0;margin-bottom:6px}
@@ -368,7 +382,7 @@ export default function JournalRecettes() {
               <h2 className="jr-date">{titreJour}</h2>
               <div className="jr-etat" aria-live="polite">{etat}</div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button className="jr-lien" onClick={() => facturer(lignesJour)} disabled={!lignesJour.length}>Factures du jour (PDF)</button><button className="jr-principal" onClick={ajouter} disabled={!userId}>+ Ajouter une recette</button></div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>{lignesJour.some((f: any) => f.statut !== 'annulee') && <span style={{ fontSize: 13, color: lignesJour.every((f: any) => f.statut === 'annulee' || f.present) ? '#23633a' : '#b45309', fontWeight: 600 }}>{lignesJour.filter((f: any) => f.statut !== 'annulee' && f.present).length} / {lignesJour.filter((f: any) => f.statut !== 'annulee').length} venus</span>}<button className="jr-lien" onClick={toutValider} disabled={!lignesJour.some((f: any) => f.statut !== 'annulee' && !f.present)}>Tout valider</button><button className="jr-lien" onClick={() => facturer(lignesJour)} disabled={!lignesJour.length}>Factures du jour (PDF)</button><button className="jr-principal" onClick={ajouter} disabled={!userId}>+ Ajouter une recette</button></div>
           </div>
 
           {loading ? (
@@ -419,6 +433,7 @@ export default function JournalRecettes() {
                       <span>€</span>
                     </div>
                     <div className="jr-actions">
+                      <button className="jr-icone" title={(f as any).present ? 'Venu (cliquer pour annuler)' : 'Valider la présence'} aria-label={(f as any).present ? 'Présence validée' : 'Valider la présence'} aria-pressed={!!(f as any).present} disabled={annulee} onClick={() => basculerPresence(f)} style={{ width: 24, height: 24, borderRadius: 6, fontWeight: 700, color: (f as any).present ? '#fff' : '#9aa0b4', background: (f as any).present ? '#2f9e62' : 'transparent', border: '1.5px solid ' + ((f as any).present ? '#2f9e62' : '#c9ccd8') }}>✓</button>
                       <button className="jr-icone" title={String(f.numero).startsWith('FAC-') ? 'Facture ' + f.numero : 'Éditer la facture'} aria-label="Facture" onClick={() => facturer([f])}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h4" /></svg></button>
                       <button className="jr-icone" title={annulee ? 'Rétablir' : 'Annuler'} aria-label={annulee ? 'Rétablir' : 'Annuler'}
                         onClick={() => enregistrer(f.id, { statut: annulee ? 'payee' : 'annulee' })}>{annulee ? '↺' : '⊘'}</button>
