@@ -103,7 +103,8 @@ export function genererPDFFacture(facture: Facture, patient: Patient, praticien?
     doc.text(facture.mention, ml, y)
   } else {
     const modeSimple = ['Espèces', 'Carte bancaire', 'Chèque'].includes(facture.mode_paiement)
-    doc.text(modeSimple ? 'Réglé ce jour' : facture.mode_paiement, ml, y)
+    const rep = Array.isArray((facture as any).paiements) && (facture as any).paiements.length > 1 ? 'Réglé : ' + (facture as any).paiements.map((x: any) => x.mode + ' ' + Number(x.montant).toFixed(2).replace('.', ',') + ' €').join(' + ') : null
+    doc.text(rep || (modeSimple ? 'Réglé ce jour' : facture.mode_paiement), ml, y)
   }
 
   // Signature

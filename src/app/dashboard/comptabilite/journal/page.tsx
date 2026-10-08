@@ -14,7 +14,7 @@ const MOIS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août'
 const JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi']
 const JOURS_COURTS = ['Di','Lu','Ma','Me','Je','Ve','Sa']
 const PAIEMENTS = ['Carte bancaire','Espèces','Chèque','Virement','Tiers payant']
-const COLONNES = 'id, numero, date_facture, patient_nom, mode_paiement, total, cabinet, statut, source, actes, patient_id, present'
+const COLONNES = 'id, numero, date_facture, patient_nom, mode_paiement, total, cabinet, statut, source, actes, patient_id, present, paiements, parent_id'
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const euros = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
@@ -194,10 +194,78 @@ export default function JournalRecettes() {
 
   const basculerPresence = async (f: any) => {
     const v = f.present === true ? null : true
-    modifierLocal(f.id, { present: v } as any)
-    const { error } = await createClient().from('factures').update({ present: v }).eq('id', f.id)
-    if (error) { modifierLocal(f.id, { present: f.present } as any); setEtat('Erreur : ' + error.message) }
+    const racine = f.parent_id || f.id
+    const ids = lignesJour.filter((x: any) => x.id === racine || x.parent_id === racine).map((x: any) => x.id)
+    if (!ids.includes(f.id)) ids.push(f.id)
+    ids.forEach((id: string) => modifierLocal(id, { present: v } as any))
+    const { error } = await createClient().from('factures').update({ present: v }).in('id', ids)
+    if (error) { ids.forEach((id: string) => modifierLocal(id, { present: f.present } as any)); setEtat('Erreur : ' + error.message) }
   }
+  const fmtEur = (n: number) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
+  const decompte = () => {
+    const actives = lignesJour.filter((f: any) => f.statut !== 'annulee')
+    const venus = actives.filter((f: any) => f.present)
+    const somme = (l: any[]) => l.reduce((t: number, f: any) => t + (Number(f.total) || 0), 0)
+    const modes: Record<string, number> = {}
+    venus.forEach((f: any) => { const rep = Array.isArray(f.paiements) && f.paiements.length ? f.paiements : [{ mode: f.mode_paiement || 'Non précisé', montant: f.total }]; rep.forEach((x: any) => { modes[x.mode] = (modes[x.mode] || 0) + (Number(x.montant) || 0) }) })
+    return { nb: venus.length, total: actives.length, valide: somme(venus), prevu: somme(actives), modes }
+  }
+
+  const [repartition, setRepartition] = useState<any>(null)
+  const MODES_PAIEMENT = ['Carte bancaire', 'Espèces', 'Chèque', 'Virement', 'C2S', 'Tiers payant', 'Mutuelle']
+  const groupeDe = (f: any) => { const racine = f.parent_id || f.id; return lignesJour.filter((x: any) => x.id === racine || x.parent_id === racine) }
+  const regrouper = (l: any[]) => {
+    const enfants = l.filter((x: any) => x.parent_id && l.some((y: any) => y.id === x.parent_id))
+    const res: any[] = []
+    l.forEach((x: any) => { if (enfants.includes(x)) return; res.push(x); enfants.filter((e: any) => e.parent_id === x.id).forEach((e: any) => res.push(e)) })
+    return res
+  }
+  const pourPdf = (l: any) => {
+    const enfants = lignesJour.filter((x: any) => x.parent_id === l.id && x.statut !== 'annulee')
+    if (!enfants.length) return l
+    const total = [l, ...enfants].reduce((t: number, x: any) => t + (Number(x.total) || 0), 0)
+    const actes = Array.isArray(l.actes) && l.actes.length === 1 ? [{ ...l.actes[0], quantite: 1, prix_unitaire: total }] : l.actes
+    const paiements = [l, ...enfants].map((x: any) => ({ mode: x.mode_paiement, montant: Number(x.total) || 0 }))
+    return { ...l, total, actes, paiements, mode_paiement: Array.from(new Set(paiements.map(x => x.mode))).join(' + ') }
+  }
+  const ouvrirRepartition = (f: any) => {
+    const g = groupeDe(f)
+    const racine: any = g.find((x: any) => !x.parent_id) || f
+    const lignes = [racine, ...g.filter((x: any) => x.parent_id)]
+    const total = lignes.reduce((t: number, x: any) => t + (Number(x.total) || 0), 0)
+    setRepartition({ f: { ...racine, total }, lignes: lignes.map((x: any) => ({ mode: x.mode_paiement && !String(x.mode_paiement).includes(' + ') ? x.mode_paiement : 'Carte bancaire', montant: String(x.total ?? '') })) })
+  }
+  const majRepartition = (i: number, champs: any) => setRepartition((r: any) => ({ ...r, lignes: r.lignes.map((l: any, j: number) => (j === i ? { ...l, ...champs } : l)) }))
+  const resteRepartition = () => !repartition ? 0 : Math.round(((Number(repartition.f.total) || 0) - repartition.lignes.reduce((t: number, l: any) => t + (parseFloat(String(l.montant).replace(',', '.')) || 0), 0)) * 100) / 100
+  const enregistrerRepartition = async () => {
+    const r = repartition.f
+    const lignes = repartition.lignes.map((l: any) => ({ mode: l.mode, montant: Math.round((parseFloat(String(l.montant).replace(',', '.')) || 0) * 100) / 100 })).filter((l: any, i: number) => i === 0 || l.montant > 0)
+    const premier = lignes[0]
+    const actes = Array.isArray(r.actes) && r.actes.length === 1 ? [{ ...r.actes[0], quantite: 1, prix_unitaire: premier.montant }] : r.actes
+    const champs: any = { mode_paiement: premier.mode, total: premier.montant, actes, paiements: null }
+    const supabase = createClient()
+    const sup = await supabase.from('factures').delete().eq('parent_id', r.id)
+    if (sup.error) { setEtat('Erreur : ' + sup.error.message); return }
+    const maj = await supabase.from('factures').update(champs).eq('id', r.id)
+    if (maj.error) { setEtat('Erreur : ' + maj.error.message); return }
+    let enfants: any[] = []
+    if (lignes.length > 1) {
+      const ins = await supabase.from('factures').insert(lignes.slice(1).map((l: any, k: number) => ({
+        praticien_id: userId, patient_id: r.patient_id || null, patient_nom: r.patient_nom,
+        numero: 'REP-' + String(r.id).slice(0, 8) + '-' + (k + 2) + '-' + Date.now().toString(36),
+        date_facture: r.date_facture, actes: [{ designation: 'Part ' + l.mode, quantite: 1, prix_unitaire: l.montant }],
+        mode_paiement: l.mode, total: l.montant, cabinet: r.cabinet, statut: r.statut || 'payee', source: 'repartition', present: r.present ?? null, parent_id: r.id,
+      }))).select('*')
+      if (ins.error) { setEtat('Erreur : ' + ins.error.message); return }
+      enfants = ins.data || []
+    }
+    modifierLocal(r.id, champs)
+    setFactures((xs: any[]) => [...xs.filter((x: any) => x.parent_id !== r.id).map((x: any) => (x.id === r.id ? { ...x, ...champs } : x)), ...enfants])
+    setRepartition(null)
+    setEtat(lignes.length > 1 ? 'Paiement de ' + (r.patient_nom || 'ce patient') + ' réparti sur ' + lignes.length + ' lignes' : 'Paiement de ' + (r.patient_nom || 'ce patient') + ' sur une seule ligne')
+  }
+
+
   const toutValider = async () => {
     const ids = lignesJour.filter((f: any) => f.statut !== 'annulee' && f.present !== true).map((f: any) => f.id)
     if (!ids.length) return
@@ -207,7 +275,7 @@ export default function JournalRecettes() {
   }
 
   const facturer = async (liste: Facture[]) => {
-    const aFaire = liste.filter(f => f.statut !== 'annulee')
+    const aFaire = Array.from(new Map(liste.map((f: any) => { const r = f.parent_id ? (lignesJour.find((x: any) => x.id === f.parent_id) || f) : f; return [r.id, r] })).values()).filter((f: any) => f.statut !== 'annulee')
     if (!aFaire.length) return
     setEtat('Préparation des factures…')
     const supabase = createClient()
@@ -228,7 +296,7 @@ export default function JournalRecettes() {
         modifierLocal(ligne.id, champs)
       }
       if (!premier) premier = { ligne, patient }
-      doc = genererPDFFacture(ligne, patient, praticienComplet, doc || undefined)
+      doc = genererPDFFacture(pourPdf(ligne), patient, praticienComplet, doc || undefined)
     }
     doc.save(aFaire.length === 1 ? 'Facture_' + premier.ligne.numero + '_' + (premier.patient.nom || '') + '.pdf' : 'Factures_' + jour + '.pdf')
     setEtat(aFaire.length + ' facture' + (aFaire.length > 1 ? 's prêtes' : ' prête'))
@@ -280,7 +348,7 @@ export default function JournalRecettes() {
         .jr-principal{border:none;background:var(--ink);color:var(--lin);border-radius:8px;padding:11px 18px;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer}
         .jr-principal:hover{background:var(--brun)}
 
-        .jr-ligne{display:grid;grid-template-columns:minmax(150px,1.5fr) 130px minmax(160px,1.4fr) 140px 104px 124px;gap:6px;align-items:center;padding:5px 6px;border-radius:6px}
+        .jr-ligne{display:grid;grid-template-columns:minmax(150px,1.5fr) 130px minmax(160px,1.4fr) 140px 104px 152px;gap:6px;align-items:center;padding:5px 6px;border-radius:6px}
         .jr-ligne + .jr-ligne{margin-top:2px}
         .jr-ligne:not(.jr-titres):hover{background:var(--lin)}
         .jr-titres{font-size:12px;color:var(--taupe);padding-bottom:8px;border-bottom:1px solid var(--lin);border-radius:0;margin-bottom:6px}
@@ -382,7 +450,30 @@ export default function JournalRecettes() {
               <h2 className="jr-date">{titreJour}</h2>
               <div className="jr-etat" aria-live="polite">{etat}</div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>{lignesJour.some((f: any) => f.statut !== 'annulee') && <span style={{ fontSize: 13, color: lignesJour.every((f: any) => f.statut === 'annulee' || f.present) ? '#23633a' : '#b45309', fontWeight: 600 }}>{lignesJour.filter((f: any) => f.statut !== 'annulee' && f.present).length} / {lignesJour.filter((f: any) => f.statut !== 'annulee').length} venus</span>}<button className="jr-lien" onClick={toutValider} disabled={!lignesJour.some((f: any) => f.statut !== 'annulee' && !f.present)}>Tout valider</button><button className="jr-lien" onClick={() => facturer(lignesJour)} disabled={!lignesJour.length}>Factures du jour (PDF)</button><button className="jr-principal" onClick={ajouter} disabled={!userId}>+ Ajouter une recette</button></div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>{lignesJour.some((f: any) => f.statut !== 'annulee') && <span style={{ fontSize: 13, color: lignesJour.every((f: any) => f.statut === 'annulee' || f.present) ? '#23633a' : '#b45309', fontWeight: 600 }}>{lignesJour.filter((f: any) => f.statut !== 'annulee' && f.present).length} / {lignesJour.filter((f: any) => f.statut !== 'annulee').length} venus, {fmtEur(decompte().valide)}</span>}{repartition && (
+              <div role="dialog" aria-modal="true" aria-label="Répartir le paiement" onClick={() => setRepartition(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(20,22,40,.45)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+                <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', color: 'var(--fg)', borderRadius: 12, padding: 22, width: 460, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left', fontSize: 14, fontWeight: 400 }}>
+                  <b style={{ fontSize: 17 }}>Répartir le paiement</b>
+                  <span style={{ color: 'var(--fg-3)', fontSize: 13 }}>{repartition.f.patient_nom}, total {fmtEur(repartition.f.total)}</span>
+                  {repartition.lignes.map((l: any, i: number) => (
+                    <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 34px', gap: 8 }}>
+                      <select value={l.mode} onChange={e => majRepartition(i, { mode: e.target.value })} aria-label="Moyen de paiement" style={{ font: 'inherit', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', color: 'var(--fg)' }}>
+                        {Array.from(new Set([...MODES_PAIEMENT, l.mode])).map(m => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                      <input inputMode="decimal" value={l.montant} onChange={e => majRepartition(i, { montant: e.target.value })} aria-label="Montant" style={{ font: 'inherit', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, textAlign: 'right', background: 'var(--surface)', color: 'var(--fg)' }} />
+                      <button type="button" aria-label="Retirer" disabled={repartition.lignes.length === 1} onClick={() => setRepartition((r: any) => ({ ...r, lignes: r.lignes.filter((_: any, j: number) => j !== i) }))} style={{ border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', cursor: 'pointer', color: 'var(--fg-2)' }}>✕</button>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => setRepartition((r: any) => ({ ...r, lignes: [...r.lignes, { mode: r.lignes.some((x: any) => x.mode === 'C2S') ? 'Carte bancaire' : 'C2S', montant: String(Math.max(0, resteRepartition())) }] }))} style={{ alignSelf: 'flex-start', font: 'inherit', fontSize: 13.5, padding: '7px 11px', border: '1px dashed var(--line)', borderRadius: 8, background: 'none', cursor: 'pointer', color: 'var(--fg-2)' }}>+ Ajouter un moyen de paiement</button>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: Math.abs(resteRepartition()) < 0.01 ? '#23633a' : '#b45309' }}>{Math.abs(resteRepartition()) < 0.01 ? 'Le total est entièrement réparti' : (resteRepartition() > 0 ? 'Reste à répartir : ' : 'Dépassement de ') + fmtEur(Math.abs(resteRepartition()))}</span>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <button type="button" onClick={() => setRepartition(null)} style={{ font: 'inherit', padding: '9px 14px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', cursor: 'pointer', color: 'var(--fg)' }}>Annuler</button>
+                    <button type="button" disabled={Math.abs(resteRepartition()) >= 0.01} onClick={enregistrerRepartition} style={{ font: 'inherit', fontWeight: 600, padding: '9px 14px', border: 'none', borderRadius: 8, background: 'var(--dark)', color: 'var(--on-dark)', cursor: 'pointer', opacity: Math.abs(resteRepartition()) >= 0.01 ? 0.5 : 1 }}>Enregistrer</button>
+                  </div>
+                </div>
+              </div>
+            )}
+            <button className="jr-lien" onClick={toutValider} disabled={!lignesJour.some((f: any) => f.statut !== 'annulee' && !f.present)}>Tout valider</button><button className="jr-lien" onClick={() => facturer(lignesJour)} disabled={!lignesJour.length}>Factures du jour (PDF)</button><button className="jr-principal" onClick={ajouter} disabled={!userId}>+ Ajouter une recette</button></div>
           </div>
 
           {loading ? (
@@ -394,7 +485,7 @@ export default function JournalRecettes() {
               <div className="jr-ligne jr-titres">
                 <span>Patient</span><span>Cabinet</span><span>Acte</span><span>Paiement</span><span style={{ textAlign: 'right', paddingRight: 24 }}>Montant</span><span />
               </div>
-              {lignesJour.map(f => {
+              {regrouper(lignesJour).map(f => {
                 const cab = cabinetDe(f)
                 const unActe = (f.actes?.length ?? 0) <= 1
                 const designation = f.actes?.[0]?.designation ?? ''
@@ -433,6 +524,7 @@ export default function JournalRecettes() {
                       <span>€</span>
                     </div>
                     <div className="jr-actions">
+                      <button className="jr-icone" title="Répartir le paiement (C2S, tiers payant, carte…)" aria-label="Répartir le paiement" disabled={annulee} onClick={() => ouvrirRepartition(f)} style={{ fontWeight: 700, color: (f as any).parent_id || lignesJour.some((x: any) => x.parent_id === f.id) ? '#1d4a80' : undefined }}>€</button>
                       <button className="jr-icone" title={(f as any).present ? 'Venu (cliquer pour annuler)' : 'Valider la présence'} aria-label={(f as any).present ? 'Présence validée' : 'Valider la présence'} aria-pressed={!!(f as any).present} disabled={annulee} onClick={() => basculerPresence(f)} style={{ width: 24, height: 24, borderRadius: 6, fontWeight: 700, color: (f as any).present ? '#fff' : '#9aa0b4', background: (f as any).present ? '#2f9e62' : 'transparent', border: '1.5px solid ' + ((f as any).present ? '#2f9e62' : '#c9ccd8') }}>✓</button>
                       <button className="jr-icone" title={String(f.numero).startsWith('FAC-') ? 'Facture ' + f.numero : 'Éditer la facture'} aria-label="Facture" onClick={() => facturer([f])}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h4" /></svg></button>
                       <button className="jr-icone" title={annulee ? 'Rétablir' : 'Annuler'} aria-label={annulee ? 'Rétablir' : 'Annuler'}
@@ -449,6 +541,15 @@ export default function JournalRecettes() {
         <aside className="jr-cote">
           <section className="jr-carte">
             <h3>Ce jour</h3>
+            {(() => { const d = decompte(); if (!d.total) return null; const fini = d.nb === d.total; const pct = d.prevu ? Math.round(d.valide / d.prevu * 100) : 0; return (
+              <div style={{ margin: '10px 0 14px', padding: '12px 14px', borderRadius: 8, background: fini ? '#e3f1e7' : '#fdf1d6' }} aria-live="polite">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 12.5, color: '#4a4f66' }}>Encaissé, patients venus</span><span style={{ fontSize: 12, color: '#4a4f66' }}>{d.nb} / {d.total}</span></div>
+                <div style={{ fontSize: 24, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: fini ? '#1f5e37' : '#8a4f00' }}>{fmtEur(d.valide)}</div>
+                <div style={{ height: 5, borderRadius: 3, background: 'rgba(0,0,0,.08)', margin: '6px 0' }}><div style={{ width: pct + '%', height: '100%', borderRadius: 3, background: fini ? '#2f9e62' : '#e0903a', transition: 'width .2s' }} /></div>
+                <div style={{ fontSize: 12, color: '#4a4f66' }}>sur {fmtEur(d.prevu)} prévus{d.prevu - d.valide > 0 ? ', reste ' + fmtEur(d.prevu - d.valide) + ' à valider' : ''}</div>
+                {Object.entries(d.modes).map(([m, v]) => <div key={m} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginTop: 5 }}><span>{m}</span><b style={{ fontVariantNumeric: 'tabular-nums' }}>{fmtEur(v as number)}</b></div>)}
+              </div>
+            ) })()}
             <div className="jr-grand">{euros(brut)}</div>
             <div className="jr-actes">
               {Object.entries(comptes).map(([k, v]) => <span key={k}>{k} × {v}</span>)}
