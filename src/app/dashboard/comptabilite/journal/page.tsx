@@ -14,11 +14,13 @@ const MOIS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août'
 const JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi']
 const JOURS_COURTS = ['Di','Lu','Ma','Me','Je','Ve','Sa']
 const PAIEMENTS = ['Carte bancaire','Espèces','Chèque','Virement','Tiers payant']
-const COLONNES = 'id, numero, date_facture, patient_nom, mode_paiement, total, cabinet, statut, source, actes, patient_id, present, paiements, parent_id'
+const COLONNES = 'id, numero, cle_import, date_facture, patient_nom, mode_paiement, total, cabinet, statut, source, actes, patient_id, present, paiements, parent_id'
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const euros = (n: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
 const eurosRonds = (n: number) => Math.round(n).toLocaleString('fr-FR') + ' €'
+const heureDe = (f: any) => { if (f?.parent_id) return ''; const m = String(f?.cle_import || f?.numero || '').match(/^DOC-\d{8}-(\d{2})(\d{2})/); return m && m[1] + m[2] !== '0000' ? m[1] + ':' + m[2] : '' }
+const parHeure = (l: any[]) => l.map((f, i) => ({ f, i })).sort((a, b) => (heureDe(a.f) || '99:99').localeCompare(heureDe(b.f) || '99:99') || a.i - b.i).map(x => x.f)
 
 export default function JournalRecettes() {
   const aujourdhui = iso(new Date())
@@ -349,8 +351,9 @@ export default function JournalRecettes() {
         .jr-principal{border:none;background:var(--ink);color:var(--lin);border-radius:8px;padding:11px 18px;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer}
         .jr-principal:hover{background:var(--brun)}
 
-        .jr-ligne{display:grid;grid-template-columns:minmax(150px,1.5fr) 130px minmax(160px,1.4fr) 140px 104px 152px;gap:6px;align-items:center;padding:5px 6px;border-radius:6px}
+        .jr-ligne{display:grid;grid-template-columns:52px minmax(150px,1.5fr) 130px minmax(160px,1.4fr) 140px 104px 152px;gap:6px;align-items:center;padding:5px 6px;border-radius:6px}
         .jr-ligne + .jr-ligne{margin-top:2px}
+        .jr-heure{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--fg);padding-left:6px}
         .jr-ligne:not(.jr-titres):hover{background:var(--lin)}
         .jr-titres{font-size:12px;color:var(--taupe);padding-bottom:8px;border-bottom:1px solid var(--lin);border-radius:0;margin-bottom:6px}
         .jr-titres span{padding-left:10px}
@@ -402,6 +405,8 @@ export default function JournalRecettes() {
           .jr-panneau{padding:20px 16px}
           .jr-ligne{grid-template-columns:1fr 1fr;padding:12px 4px;border-bottom:1px solid var(--lin);border-radius:0}
           .jr-patient-cell,.jr-actions{grid-column:1/-1}
+          .jr-heure{grid-column:1/-1;padding-left:4px}
+          .jr-heure:empty{display:none}
           .jr-actions{opacity:1}
         }
       `}</style>
@@ -484,9 +489,9 @@ export default function JournalRecettes() {
           ) : (
             <>
               <div className="jr-ligne jr-titres">
-                <span>Patient</span><span>Cabinet</span><span>Acte</span><span>Paiement</span><span style={{ textAlign: 'right', paddingRight: 24 }}>Montant</span><span />
+                <span>Heure</span><span>Patient</span><span>Cabinet</span><span>Acte</span><span>Paiement</span><span style={{ textAlign: 'right', paddingRight: 24 }}>Montant</span><span />
               </div>
-              {regrouper(lignesJour).map(f => {
+              {regrouper(parHeure(lignesJour)).map(f => {
                 const cab = cabinetDe(f)
                 const unActe = (f.actes?.length ?? 0) <= 1
                 const designation = f.actes?.[0]?.designation ?? ''
@@ -497,6 +502,7 @@ export default function JournalRecettes() {
                 const annulee = f.statut === 'annulee'
                 return (
                   <div key={f.id} className="jr-ligne" data-annulee={annulee} data-zero={!annulee && Number(f.total || 0) === 0}>
+                    <span className="jr-heure">{heureDe(f)}</span>
                     <div className="jr-patient-cell">
                       <input className="jr-champ jr-patient" value={f.patient_nom ?? ''} placeholder={f.numero} aria-label="Patient"
                         onChange={e => modifierLocal(f.id, { patient_nom: e.target.value })}

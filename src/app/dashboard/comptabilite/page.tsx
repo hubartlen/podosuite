@@ -22,7 +22,7 @@ const eurRond = (n: any) => Math.round(Number(n) || 0).toLocaleString('fr-FR') +
 const norm = (s: any) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const estFacturee = (f: any) => String(f?.numero || '').startsWith('FAC-')
 const acteDe = (f: any) => (f?.actes || []).map((a: any) => a.designation).filter(Boolean).join(', ')
-const heureDe = (f: any) => { const m = String(f.cle_import || f.numero || '').match(/^DOC-\d{8}-(\d{2})(\d{2})/); return m ? m[1] + ':' + m[2] : '' }
+const heureDe = (f: any) => { const m = String(f.cle_import || f.numero || '').match(/^DOC-\d{8}-(\d{2})(\d{2})/); return m && m[1] + m[2] !== '0000' ? m[1] + ':' + m[2] : '' }
 const somme = (l: any[]) => l.reduce((t, f) => t + (Number(f.total) || 0), 0)
 
 export default function Recettes() {
