@@ -351,9 +351,9 @@ export default function JournalRecettes() {
         .jr-principal{border:none;background:var(--ink);color:var(--lin);border-radius:8px;padding:11px 18px;font-family:inherit;font-size:13px;font-weight:500;cursor:pointer}
         .jr-principal:hover{background:var(--brun)}
 
-        .jr-ligne{display:grid;grid-template-columns:52px minmax(150px,1.5fr) 130px minmax(160px,1.4fr) 140px 104px 152px;gap:6px;align-items:center;padding:5px 6px;border-radius:6px}
+        .jr-ligne{display:grid;grid-template-columns:52px minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.1fr) 92px 160px;gap:6px;align-items:center;padding:5px 6px;border-radius:6px}
         .jr-ligne + .jr-ligne{margin-top:2px}
-        .jr-heure{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--fg);padding-left:6px}
+        .jr-heure{font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--fg);padding-left:10px}
         .jr-ligne:not(.jr-titres):hover{background:var(--lin)}
         .jr-titres{font-size:12px;color:var(--taupe);padding-bottom:8px;border-bottom:1px solid var(--lin);border-radius:0;margin-bottom:6px}
         .jr-titres span{padding-left:10px}
@@ -372,9 +372,14 @@ export default function JournalRecettes() {
         .jr-montant::-webkit-outer-spin-button,.jr-montant::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
         .jr-ligne[data-zero=true] .jr-montant{color:var(--ambre);font-weight:600}
         .jr-multi{font-size:13px;color:var(--brun);padding:0 10px}
-        .jr-actions{display:flex;gap:2px;justify-content:flex-end;opacity:.35}
-        .jr-ligne:hover .jr-actions,.jr-actions:focus-within{opacity:1}
-        .jr-icone{border:none;background:none;width:28px;height:28px;border-radius:8px;cursor:pointer;color:var(--brun);font-size:13px}
+        .jr-actions{display:flex;gap:4px;justify-content:flex-end;align-items:center}
+        .jr-actions .jr-icone:not(.jr-presence){opacity:.4}
+        .jr-ligne:hover .jr-actions .jr-icone,.jr-actions .jr-icone:focus-visible{opacity:1}
+        .jr-icone{border:none;background:none;width:28px;height:28px;padding:0;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border-radius:8px;cursor:pointer;color:var(--brun);font-size:13px}
+        .jr-icone:disabled{cursor:default}
+        .jr-presence{width:26px;height:26px;margin-right:6px;border-radius:7px;border:1.5px solid #c9ccd8;color:#9aa0b4;font-weight:700;font-size:14px;background:transparent}
+        .jr-presence:hover{border-color:#2f9e62;color:#2f9e62;background:#fff}
+        .jr-presence[aria-pressed=true],.jr-presence[aria-pressed=true]:hover{background:#2f9e62;border-color:#2f9e62;color:#fff}
         .jr-icone:hover{background:#fff;color:var(--ink)}
         .jr-vide{padding:40px 0 24px;text-align:center;color:var(--taupe);font-size:14px;line-height:1.6}
 
@@ -531,8 +536,8 @@ export default function JournalRecettes() {
                       <span>€</span>
                     </div>
                     <div className="jr-actions">
+                      <button className="jr-icone jr-presence" title={(f as any).present ? 'Venu (cliquer pour annuler)' : 'Valider la présence'} aria-label={(f as any).present ? 'Présence validée' : 'Valider la présence'} aria-pressed={!!(f as any).present} disabled={annulee} onClick={() => basculerPresence(f)}>✓</button>
                       <button className="jr-icone" title="Répartir le paiement (C2S, tiers payant, carte…)" aria-label="Répartir le paiement" disabled={annulee} onClick={() => ouvrirRepartition(f)} style={{ fontWeight: 700, color: (f as any).parent_id || lignesJour.some((x: any) => x.parent_id === f.id) ? '#1d4a80' : undefined }}>€</button>
-                      <button className="jr-icone" title={(f as any).present ? 'Venu (cliquer pour annuler)' : 'Valider la présence'} aria-label={(f as any).present ? 'Présence validée' : 'Valider la présence'} aria-pressed={!!(f as any).present} disabled={annulee} onClick={() => basculerPresence(f)} style={{ width: 24, height: 24, borderRadius: 6, fontWeight: 700, color: (f as any).present ? '#fff' : '#9aa0b4', background: (f as any).present ? '#2f9e62' : 'transparent', border: '1.5px solid ' + ((f as any).present ? '#2f9e62' : '#c9ccd8') }}>✓</button>
                       <button className="jr-icone" title={String(f.numero).startsWith('FAC-') ? 'Facture ' + f.numero : 'Éditer la facture'} aria-label="Facture" onClick={() => facturer([f])}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h4" /></svg></button>
                       <button className="jr-icone" title={annulee ? 'Rétablir' : 'Annuler'} aria-label={annulee ? 'Rétablir' : 'Annuler'}
                         onClick={() => enregistrer(f.id, { statut: annulee ? 'payee' : 'annulee' })}>{annulee ? '↺' : '⊘'}</button>
