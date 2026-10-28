@@ -23,6 +23,7 @@ const eurosRonds = (n: number) => Math.round(n).toLocaleString('fr-FR') + ' €'
 export default function JournalRecettes() {
   const aujourdhui = iso(new Date())
   const [jour, setJour] = useState(aujourdhui)
+  useEffect(() => { const p = new URLSearchParams(window.location.search).get('jour'); if (p && /^\d{4}-\d{2}-\d{2}$/.test(p)) setJour(p) }, [])
   const [factures, setFactures] = useState<Facture[]>([])
   const [cabinets, setCabinets] = useState<Cabinet[]>([])
   const [partDefaut, setPartDefaut] = useState(100)

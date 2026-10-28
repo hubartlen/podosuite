@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { CSS_OR } from '@/app/dashboard/ordonnances/editeur-lignes'
+import { typeDe } from '@/lib/courriers'
 
 const norm = (s: string) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
@@ -11,10 +12,11 @@ const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padSta
 function Ordonnances() {
   const router = useRouter()
   const sp = useSearchParams()
-  const [onglet, setOnglet] = useState(sp.get('onglet') === 'modeles' ? 'modeles' : 'ordonnances')
+  const [onglet, setOnglet] = useState(sp.get('onglet') === 'modeles' ? 'modeles' : sp.get('onglet') === 'courriers' ? 'courriers' : 'ordonnances')
   const [uid, setUid] = useState('')
   const [ordos, setOrdos] = useState<any[]>([])
   const [modeles, setModeles] = useState<any[]>([])
+  const [courriers, setCourriers] = useState<any[]>([])
   const [q, setQ] = useState(sp.get('q') || '')
   const [pret, setPret] = useState(false)
 
@@ -29,6 +31,7 @@ function Ordonnances() {
         supabase.from('ordonnance_modeles').select('*').eq('praticien_id', session.user.id).order('categorie').order('ordre'),
       ])
       setOrdos(o || []); setModeles(m || []); setPret(true)
+      supabase.from('courriers').select('id, date_courrier, type, objet, destinataire, patient:patients(id, nom, prenom)').eq('praticien_id', session.user.id).order('date_courrier', { ascending: false }).range(0, 1999).then(({ data }: any) => setCourriers(data || []))
     })()
   }, [])
 
@@ -79,9 +82,32 @@ function Ordonnances() {
       <div className="or-onglets" role="tablist">
         <button role="tab" aria-selected={onglet === 'ordonnances'} onClick={() => setOnglet('ordonnances')}>Ordonnances ({ordos.length})</button>
         <button role="tab" aria-selected={onglet === 'modeles'} onClick={() => setOnglet('modeles')}>Modèles ({modeles.length})</button>
+        <button role="tab" aria-selected={onglet === 'courriers'} onClick={() => setOnglet('courriers')}>Courriers ({courriers.length})</button>
       </div>
 
-      {!pret ? <p style={{ color: 'var(--fg-3)' }}>Chargement…</p> : onglet === 'ordonnances' ? (
+      {!pret ? <p style={{ color: 'var(--fg-3)' }}>Chargement…</p> : onglet === 'courriers' ? (
+        <section className="or-carte" style={{ padding: '6px 18px', gap: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0' }}>
+            <span style={{ color: 'var(--fg-3)', fontSize: 12.5 }}>Comptes rendus, demandes d'avis et lettres d'adressage</span>
+            <Link href="/dashboard/ordonnances/nouvelle" className="or-bouton" style={{ padding: '7px 11px' }}>+ Nouveau courrier</Link>
+          </div>
+          {courriers.filter((x: any) => { const p = Array.isArray(x.patient) ? x.patient[0] : x.patient; return !q.trim() || norm([p?.nom, p?.prenom, x.objet, x.destinataire, typeDe(x.type).lib].join(' ')).includes(norm(q.trim())) }).length === 0 && <p style={{ color: 'var(--fg-3)', textAlign: 'center', padding: '20px 0', margin: 0 }}>Aucun courrier pour le moment.</p>}
+          {courriers.filter((x: any) => { const p = Array.isArray(x.patient) ? x.patient[0] : x.patient; return !q.trim() || norm([p?.nom, p?.prenom, x.objet, x.destinataire, typeDe(x.type).lib].join(' ')).includes(norm(q.trim())) }).map((x: any) => {
+            const p = Array.isArray(x.patient) ? x.patient[0] : x.patient
+            return (
+              <div key={x.id} className="or-rang">
+                <span style={{ fontSize: 13, color: 'var(--fg-3)' }}>{new Date(x.date_courrier + 'T12:00:00').toLocaleDateString('fr-FR')}</span>
+                <Link href={'/dashboard/courriers/' + x.id} style={{ color: 'var(--fg)', fontWeight: 600, textDecoration: 'none' }}>{p ? p.nom + ' ' + (p.prenom || '') : 'Sans patient'}</Link>
+                <span style={{ fontSize: 13, color: 'var(--fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{typeDe(x.type).lib}{x.objet ? ', ' + x.objet : ''}</span>
+                <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                  <Link href={'/dashboard/courriers/' + x.id} className="or-bouton" style={{ padding: '7px 11px' }}>Ouvrir</Link>
+                  <a href={'/impression/courrier/' + x.id} target="_blank" rel="noopener" className="or-bouton" style={{ padding: '7px 11px' }}>Imprimer</a>
+                </span>
+              </div>
+            )
+          })}
+        </section>
+      ) : onglet === 'ordonnances' ? (
         <section className="or-carte" style={{ padding: '6px 18px', gap: 0 }}>
           {listeO.length === 0 && <p style={{ color: 'var(--fg-3)', textAlign: 'center', padding: '20px 0', margin: 0 }}>Aucune ordonnance pour le moment.</p>}
           {listeO.map(o => {

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { CSS_OR } from '@/app/dashboard/ordonnances/editeur-lignes'
+import { TYPES_COURRIER, typeDe } from '@/lib/courriers'
 
 const norm = (s: string) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
@@ -39,6 +40,25 @@ function Nouvelle() {
   const choisi = patients.find(p => p.id === patientId)
   const filtres = q.trim() ? patients.filter(p => norm(p.nom + ' ' + p.prenom).includes(norm(q.trim())) || norm(p.prenom + ' ' + p.nom).includes(norm(q.trim()))).slice(0, 30) : []
   const categories = Array.from(new Set(modeles.map(m => m.categorie)))
+
+  const creerCourrier = async (cle: string) => {
+    if (!patientId) { alert("Choisis d'abord le patient"); return }
+    setCreation(true)
+    const supabase = createClient()
+    const t = typeDe(cle)
+    let bilan_id: string | null = null
+    let cab: string | null = cabinetId || null
+    if (cle !== 'libre') {
+      const { data } = await supabase.from('bilans').select('id, cabinet_id').eq('patient_id', patientId).eq('praticien_id', uid).order('date_bilan', { ascending: false }).limit(1)
+      if (data && data[0]) { bilan_id = data[0].id; cab = data[0].cabinet_id || cab }
+    }
+    const { data, error } = await supabase.from('courriers').insert({
+      praticien_id: uid, patient_id: patientId, cabinet_id: cab, bilan_id, type: t.cle,
+      destinataire: t.destinataire, objet: t.objet, appel: t.appel, politesse: t.politesse, corps: '',
+    }).select('id').single()
+    if (error || !data) { alert('Erreur : ' + (error?.message || '')); setCreation(false); return }
+    router.push('/dashboard/courriers/' + data.id + (bilan_id && cle !== 'libre' ? '?rediger=1' : ''))
+  }
 
   const creer = async (m: any | null) => {
     if (!patientId) { alert("Choisis d'abord le patient"); return }
@@ -105,6 +125,17 @@ function Nouvelle() {
           </div>
         </section>
       ))}
+      <section id="courriers" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 400, fontSize: 20, margin: 0 }}>Courriers</h2>
+        <div className="or-grille">
+          {TYPES_COURRIER.map(t => (
+            <button key={t.cle} className="or-choix" disabled={!patientId || creation} onClick={() => creerCourrier(t.cle)}>
+              <strong style={{ fontSize: 14.5 }}>{t.lib}</strong>
+              <span style={{ fontSize: 12.5, color: 'var(--fg-3)', lineHeight: 1.45 }}>{t.desc}</span>
+            </button>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

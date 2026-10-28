@@ -6,7 +6,7 @@ type Tarif = { designation: string; prix: number; couleur_doctolib: string | nul
 type Cabinet = { id: string; nom: string; tarifs: Tarif[] }
 type Ligne = { id: string; date: string; heure: string; nom: string; prenom: string; acte: string; prix: number; mode_paiement: string }
 
-const PAIEMENTS = ['Carte bancaire', 'Espèces', 'Chèque', 'Virement', 'Tiers payant']
+const PAIEMENTS = ['Carte bancaire', 'Espèces', 'Chèque', 'Virement', 'C2S', 'Tiers payant', 'Mutuelle']
 
 function compresser(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -27,7 +27,7 @@ function compresser(file: File): Promise<string> {
 
 const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20)
 
-export default function ImportDoctolibRecettes({ onImported }: { onImported: () => void }) {
+export default function ImportDoctolibRecettes({ onImported, libelle = 'Import Doctolib', principal = false }: { onImported: () => void; libelle?: string; principal?: boolean }) {
   const [open, setOpen] = useState(false)
   const [cabinets, setCabinets] = useState<Cabinet[]>([])
   const [cabinetId, setCabinetId] = useState('')
@@ -161,30 +161,30 @@ export default function ImportDoctolibRecettes({ onImported }: { onImported: () 
 
   const total = lignes.reduce((s, l) => s + (Number(l.prix) || 0), 0)
   const sansCouleur = cabinet?.tarifs.filter(t => !t.couleur_doctolib).length || 0
-  const champ: React.CSSProperties = { padding: '5px 8px', border: '1px solid var(--line)', borderRadius: '6px', fontSize: '12px', color: 'var(--fg)', background: '#fff', width: '100%' }
+  const champ: React.CSSProperties = { padding: '5px 8px', border: '1px solid var(--line)', borderRadius: '8px', fontSize: '12px', color: 'var(--fg)', background: 'var(--surface)', width: '100%' }
   const grille = '130px 64px 1fr 180px 130px 80px 28px'
 
   return (
     <>
-      <button onClick={() => setOpen(true)} style={{ padding: '9px 16px', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: '6px', fontSize: '13px', color: 'var(--fg-2)', cursor: 'pointer' }}>
-        📸 Import Doctolib
+      <button onClick={() => setOpen(true)} style={{ font: 'inherit', fontSize: '13.5px', padding: '9px 13px', borderRadius: '8px', cursor: 'pointer', whiteSpace: 'nowrap', border: '1px solid ' + (principal ? 'var(--dark)' : 'var(--line)'), background: principal ? 'var(--dark)' : 'var(--surface)', color: principal ? 'var(--on-dark)' : 'var(--fg)', fontWeight: principal ? 600 : 400 }}>
+        {libelle}
       </button>
 
       {open && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ background: '#fff', borderRadius: '8px', padding: '28px', width: 'min(960px, 95vw)', maxHeight: '85vh', overflow: 'auto' }}>
-            <h2 style={{ fontFamily: 'Playfair Display, serif', fontSize: '20px', color: 'var(--fg)', fontWeight: '400', marginBottom: '6px' }}>Import Doctolib</h2>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(20,22,40,.45)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <div role="dialog" aria-modal="true" aria-label="Importer depuis Doctolib" style={{ background: 'var(--surface)', color: 'var(--fg)', borderRadius: '12px', padding: '24px', width: 'min(960px, 100%)', maxHeight: '85vh', overflow: 'auto', fontFamily: 'Inter, sans-serif' }}>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', margin: 0, color: 'var(--fg)', fontWeight: '400', marginBottom: '6px' }}>Importer depuis Doctolib</h2>
             <p style={{ fontSize: '13px', color: 'var(--fg-3)', marginBottom: '18px' }}>Dépose une ou plusieurs captures de ton agenda, ou colle-les avec Cmd + V. Vérifie ensuite chaque ligne avant d'importer.</p>
 
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '12px' }}>
-              <select value={cabinetId} onChange={e => changerCabinet(e.target.value)} style={{ padding: '9px 14px', border: '1px solid var(--line)', borderRadius: '6px', fontSize: '13px', background: '#fff' }}>
+              <select value={cabinetId} onChange={e => changerCabinet(e.target.value)} style={{ padding: '9px 14px', border: '1px solid var(--line)', borderRadius: '8px', fontSize: '13px', background: 'var(--surface)' }}>
                 {cabinets.length === 0 && <option value="">Aucun cabinet</option>}
                 {cabinets.map(c => <option key={c.id} value={c.id}>{c.nom}</option>)}
               </select>
-              <select value={paiementDefaut} onChange={e => setPaiementDefaut(e.target.value)} style={{ padding: '9px 14px', border: '1px solid var(--line)', borderRadius: '6px', fontSize: '13px', background: '#fff' }}>
+              <select value={paiementDefaut} onChange={e => setPaiementDefaut(e.target.value)} style={{ padding: '9px 14px', border: '1px solid var(--line)', borderRadius: '8px', fontSize: '13px', background: 'var(--surface)' }}>
                 {PAIEMENTS.map(p => <option key={p} value={p}>Paiement par défaut : {p}</option>)}
               </select>
-              <label style={{ padding: '9px 16px', background: 'var(--dark)', borderRadius: '6px', fontSize: '13px', color: 'var(--on-dark)', cursor: analyse ? 'default' : 'pointer', opacity: analyse ? 0.6 : 1 }}>
+              <label style={{ padding: '9px 16px', background: 'var(--dark)', borderRadius: '8px', fontSize: '13px', color: 'var(--on-dark)', cursor: analyse ? 'default' : 'pointer', opacity: analyse ? 0.6 : 1 }}>
                 {analyse ? 'Analyse…' : 'Ajouter des captures'}
                 <input type="file" accept="image/*" multiple hidden disabled={analyse || !cabinetId} onChange={e => { const f = Array.from(e.target.files || []); e.target.value = ''; analyser(f) }} />
               </label>
@@ -196,12 +196,12 @@ export default function ImportDoctolibRecettes({ onImported }: { onImported: () 
             {statut && <p style={{ fontSize: '13px', color: 'var(--fg-2)', marginBottom: '12px' }}>{statut}</p>}
 
             {lignes.length > 0 && (
-              <div style={{ border: '1px solid var(--line)', borderRadius: '6px', overflow: 'hidden', marginBottom: '18px' }}>
+              <div style={{ border: '1px solid var(--line)', borderRadius: '8px', overflow: 'hidden', marginBottom: '18px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: grille, gap: '6px', padding: '10px 12px', background: 'var(--surface-2)', borderBottom: '1px solid var(--line)' }}>
                   {['Date', 'Heure', 'Patient', 'Acte', 'Paiement', 'Montant', ''].map(h => <span key={h} style={{ fontSize: '10px', color: 'var(--fg-3)', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '.05em' }}>{h}</span>)}
                 </div>
                 {lignes.map(l => (
-                  <div key={l.id} style={{ display: 'grid', gridTemplateColumns: grille, gap: '6px', padding: '8px 12px', borderBottom: '1px solid var(--bg)', alignItems: 'center', background: l.acte ? '#fff' : '#fff7e6' }}>
+                  <div key={l.id} style={{ display: 'grid', gridTemplateColumns: grille, gap: '6px', padding: '8px 12px', borderBottom: '1px solid var(--line-2)', alignItems: 'center', background: l.acte ? 'var(--surface)' : '#fdf6e3' }}>
                     <input type="date" value={l.date} onChange={e => maj(l.id, 'date', e.target.value)} style={champ} />
                     <input value={l.heure} onChange={e => maj(l.id, 'heure', e.target.value)} style={champ} />
                     <div style={{ display: 'flex', gap: '4px' }}>
@@ -227,10 +227,10 @@ export default function ImportDoctolibRecettes({ onImported }: { onImported: () 
             )}
 
             <div style={{ display: 'flex', gap: '10px' }}>
-              <button onClick={confirmer} disabled={importing || lignes.length === 0} style={{ padding: '10px 20px', background: 'var(--dark)', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '500', color: 'var(--on-dark)', cursor: 'pointer', opacity: importing || lignes.length === 0 ? 0.5 : 1 }}>
+              <button onClick={confirmer} disabled={importing || lignes.length === 0} style={{ padding: '10px 20px', background: 'var(--dark)', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: '500', color: 'var(--on-dark)', cursor: 'pointer', opacity: importing || lignes.length === 0 ? 0.5 : 1 }}>
                 {importing ? 'Import...' : `Importer ${lignes.length} recette(s)`}
               </button>
-              <button onClick={() => { setOpen(false); setLignes([]); setStatut('') }} style={{ padding: '10px 20px', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: '6px', fontSize: '13px', color: 'var(--fg-2)', cursor: 'pointer' }}>Annuler</button>
+              <button onClick={() => { setOpen(false); setLignes([]); setStatut('') }} style={{ padding: '10px 20px', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: '8px', fontSize: '13px', color: 'var(--fg-2)', cursor: 'pointer' }}>Annuler</button>
             </div>
           </div>
         </div>
