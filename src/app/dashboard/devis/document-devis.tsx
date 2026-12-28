@@ -1,5 +1,7 @@
 'use client'
-import { SIGNATURE_B64 } from '@/lib/signature'
+import EnTeteDocument from '@/components/en-tete-document'
+import { enteteDe } from '@/lib/entete'
+import { signatureDe } from '@/lib/praticien'
 
 const C = { ink: '#1a1410', texte: '#2b241e', brun: '#4a3f35', gris: '#6b6255', filet: '#d9d1c4', filetClair: '#ece6dc', lin: '#f5f2ee' }
 const SERIF = "'Playfair Display', Georgia, serif"
@@ -12,9 +14,8 @@ export default function DocumentDevis({ devis, patient, praticien, cabinet }: an
   const finTexte = isNaN(fin.getTime()) ? '' : fin.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
   const civ = patient?.sexe === 'M' ? 'M.' : patient?.sexe === 'F' ? 'Mme' : ''
   const naissance = patient?.date_naissance ? new Date(patient.date_naissance).toLocaleDateString('fr-FR') : ''
-  const adresse = cabinet?.adresse || [praticien?.adresse, [praticien?.code_postal, praticien?.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')
   const nomPraticien = [praticien?.prenom, praticien?.nom].filter(Boolean).join(' ')
-  const signature = SIGNATURE_B64 ? (String(SIGNATURE_B64).startsWith('data:') ? SIGNATURE_B64 : 'data:image/png;base64,' + SIGNATURE_B64) : null
+  const signature = signatureDe(praticien)
   const lignes = (devis.lignes || []).filter((l: any) => (l.designation || '').trim())
   const th: React.CSSProperties = { textAlign: 'left', fontWeight: 500, fontSize: 11.5, color: C.gris, padding: '0 10px 8px', borderBottom: '1px solid ' + C.filet }
   const td: React.CSSProperties = { padding: '10px', borderBottom: '1px solid ' + C.filetClair, verticalAlign: 'top' }
@@ -22,14 +23,7 @@ export default function DocumentDevis({ devis, patient, praticien, cabinet }: an
   return (
     <div className="podian-doc" style={{ width: 794, minHeight: 1123, boxSizing: 'border-box', padding: '64px 72px 64px', background: '#ffffff', fontFamily: 'Inter, "Helvetica Neue", sans-serif', color: C.texte, fontSize: 14, lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 26 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24, paddingBottom: 22, borderBottom: '2px solid ' + C.ink }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12.5, color: C.brun }}>
-          <div style={{ fontFamily: SERIF, fontSize: 19, color: C.ink }}>{nomPraticien}</div>
-          <div>{praticien?.titre || 'Pédicure-Podologue D.E.'}</div>
-          {adresse && <div>{adresse}</div>}
-          {praticien?.telephone && <div>{praticien.telephone}</div>}
-          {praticien?.email && <div>{praticien.email}</div>}
-          {(praticien?.rpps || praticien?.am) && <div>{[praticien?.rpps && 'RPPS ' + praticien.rpps, praticien?.am && 'AM ' + praticien.am].filter(Boolean).join(', ')}</div>}
-        </div>
+        <EnTeteDocument e={enteteDe(praticien, 'devis', cabinet)} taille={19} />
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, textAlign: 'right' }}>
           <div style={{ fontFamily: SERIF, fontSize: 38, lineHeight: 1.05, color: C.ink }}>Devis</div>
           <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{devis.numero}</div>

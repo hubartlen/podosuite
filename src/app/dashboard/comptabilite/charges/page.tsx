@@ -252,8 +252,6 @@ export default function Charges() {
   const parCat: Record<string, number> = {}
   toutes.forEach(c => { parCat[c.categorie] = (parCat[c.categorie] || 0) + Number(c.montant || 0) })
   const listeCat = Object.entries(parCat).sort((a, b) => b[1] - a[1])
-  const livry = cabinets.find(c => /livry/i.test(c.nom))
-  const aLoyer = recurrentes.some(r => r.categorie === 'loyer')
 
   const selectCab = (valeur: string | null, onChange: (v: string | null) => void) => (
     <select className="ch-champ" value={valeur || ''} onChange={e => onChange(e.target.value || null)} aria-label="Cabinet">
@@ -447,12 +445,6 @@ export default function Charges() {
       {onglet === 'recurrentes' && (
         <section className="ch-carte">
           <p className="ch-petit" style={{ margin: 0 }}>Ces charges sont créées automatiquement chaque mois, à la date indiquée. Modifier une ligne ici ne change pas les mois déjà passés.</p>
-          {!aLoyer && livry && (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button className="ch-suggestion" onClick={() => ajouterRecurrente({ libelle: 'Loyer cabinet Livry-Gargan', fournisseur: 'SCI Les Ombrages', categorie: 'loyer', montant: 694, cabinet_id: livry.id, date_debut: '2026-09-01' })}>+ Loyer Livry-Gargan, 694 €</button>
-              <button className="ch-suggestion" onClick={() => ajouterRecurrente({ libelle: 'Provision de charges Livry-Gargan', fournisseur: 'SCI Les Ombrages', categorie: 'loyer', montant: 72, cabinet_id: livry.id, date_debut: '2026-09-01' })}>+ Provision de charges Livry-Gargan, 72 €</button>
-            </div>
-          )}
           {recurrentes.length > 0 && (
             <div>
               <div className="ch-rec ch-titres" style={{ display: 'grid' }}><span>Libellé</span><span>Catégorie</span><span>Cabinet</span><span style={{ textAlign: 'right' }}>Montant</span><span>Jour</span><span>Active</span><span /></div>

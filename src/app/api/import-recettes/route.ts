@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (!tarifs || tarifs.length === 0) return NextResponse.json({ error: 'Aucun tarif pour ce cabinet (voir Réglages)' }, { status: 400 })
 
     const actes = tarifs.map((t: any) => `- "${t.designation}" : rendez-vous de couleur ${t.couleur_doctolib || 'non précisée'}`).join('\n')
-    const praticien = prat ? `${prat.prenom} ${prat.nom}` : 'Arthur Le Neué'
+    const praticien = prat ? `${prat.prenom} ${prat.nom}` : 'le praticien connecté'
 
     const prompt = `Analyse cette capture d'écran d'agenda Doctolib d'un pédicure-podologue. Extrais chaque rendez-vous patient visible.
 

@@ -1,9 +1,11 @@
 import jsPDF from 'jspdf'
 import { Bilan, Patient } from '@/types'
 
-import { SIGNATURE_B64 } from './signature'
+import { enteteDe } from './entete'
+import { formatImage, nomDe, signatureDe } from './praticien'
 
-export function genererPDFBilan(bilan: Bilan, patient: Patient): jsPDF {
+export function genererPDFBilan(bilan: Bilan, patient: Patient, praticien: any): jsPDF {
+  const e = enteteDe(praticien, 'bilan')
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const W = 210
   const ml = 20
@@ -20,17 +22,17 @@ export function genererPDFBilan(bilan: Bilan, patient: Patient): jsPDF {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(9)
   doc.setTextColor(...N)
-  doc.text('Arthur Le Neué', ml, 18)
+  doc.text(e.nom, ml, 18)
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
   doc.setTextColor(...G)
-  doc.text('Pédicure Podologue DE  ·  4 rue saint Just, 93210 La Plaine Saint Denis', ml, 23)
-  doc.text('06 89 40 51 05  ·  Arthur.leneue@gmail.com', ml, 28)
+  doc.text([e.titre, e.adresse].filter(Boolean).join(', '), ml, 23)
+  doc.text([e.telephone, e.email].filter(Boolean).join(', '), ml, 28)
 
   doc.setFontSize(7.5)
   doc.setTextColor(...GL)
-  doc.text('N° RPPS : 10111902820  ·  N° AM : 938002623', W - mr, 23, { align: 'right' })
+  doc.text(e.numeros.join(', '), W - mr, 28, { align: 'right' })
 
   doc.setDrawColor(...GL)
   doc.setLineWidth(0.4)
@@ -204,18 +206,15 @@ export function genererPDFBilan(bilan: Bilan, patient: Patient): jsPDF {
   }
 
   // ── Signature ───────────────────────────────────────────────
-  try { doc.addImage(SIGNATURE_B64, 'PNG', W - mr - 48, 248, 48, 22) } catch(e) {}
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8.5)
   doc.setTextColor(...G)
-  doc.text('Arthur Le Neué', W - mr - 24, 274, { align: 'center' })
+  doc.text(nomDe(praticien), W - mr - 24, 274, { align: 'center' })
 
   // ── Footer ──────────────────────────────────────────────────
   // Signature
-  try {
-    const sigBase64 = SIGNATURE_B64.split(',')[1]
-    doc.addImage(sigBase64, 'PNG', W - mr - 45, 248, 40, 25)
-  } catch {}
+  const signature = signatureDe(praticien)
+  if (signature) { try { doc.addImage(signature, formatImage(signature), W - mr - 45, 248, 40, 25) } catch {} }
 
   doc.setDrawColor(...GL)
   doc.setLineWidth(0.2)

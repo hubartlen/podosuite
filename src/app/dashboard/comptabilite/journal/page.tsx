@@ -59,7 +59,7 @@ export default function JournalRecettes() {
       setPartDefaut(prat?.retrocession ?? 100)
       const [{ data: pts }, { data: prc }] = await Promise.all([
         supabase.from('patients').select('*').eq('praticien_id', session.user.id).range(0, 4999),
-        supabase.from('praticiens').select('*').eq('id', session.user.id).single(),
+        supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single(),
       ])
       setPatientsListe(pts || []); setPraticienComplet(prc)
       import('@/lib/factures').then(async ({ relierRecettes }) => {

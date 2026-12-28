@@ -46,7 +46,7 @@ export default function ImportRdvPage() {
 
         const res = await fetch('/api/import-rdv', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await createClient().auth.getSession()).data.session?.access_token },
           body: JSON.stringify(body),
         })
         const data = await res.json()

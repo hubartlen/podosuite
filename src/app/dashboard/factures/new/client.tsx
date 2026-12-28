@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
+import { envoyerDocument, nomDe } from '@/lib/praticien'
 import { FeuilleApercu, useMobile } from '@/components/mobile'
 import ApercuFacture from './apercu'
 import { pdfFacture } from './pdf'
@@ -57,7 +58,7 @@ export default function NewFactureClient() {
         if (data.length < 1000) break
       }
       const [{ data: prat }, { data: cabs }] = await Promise.all([
-        supabase.from('praticiens').select('*').eq('id', u).single(),
+        supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', u).single(),
         supabase.from('cabinets').select('id, nom, adresse, tarifs(designation, prix, ordre)').eq('praticien_id', u).order('created_at'),
       ])
       const c = (cabs || []).map((x: any) => ({ ...x, tarifs: (x.tarifs || []).sort((a: any, b: any) => a.ordre - b.ordre) }))
@@ -141,10 +142,9 @@ export default function NewFactureClient() {
     setEnvoi('envoi')
     try {
       const doc = await pdfFacture(saved, patient, praticien, cabinet)
-      const pdfBase64 = doc.output('datauristring').split(',')[1]
-      const res = await fetch('/api/send-facture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: emailTo, facture: saved, patient, pdfBase64 }) })
-      if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error((d as any).error || 'échec') }
-      setEnvoi('ok')
+      const r = await envoyerDocument({ route: '/api/send-facture', corps: { facture: saved, patient }, doc, to: emailTo, fichier: 'Facture_' + saved.numero + '_' + (patient?.nom || '') + '.pdf', sujet: 'Facture ' + saved.numero, texte: `Bonjour ${patient?.prenom || ''} ${patient?.nom || ''},\n\nVeuillez trouver ci-joint votre facture ${saved.numero}, d’un montant de ${eur(saved.total)}.\n\n${nomDe(praticien)}` })
+      setEnvoi(r === 'envoye' ? 'ok' : '')
+      if (r === 'messagerie') setMessage('Le PDF est téléchargé et ta messagerie s’ouvre : ajoute le PDF en pièce jointe, puis envoie.')
     } catch (e: any) { setEnvoi(''); setMessage('Envoi impossible : ' + (e?.message || '')) }
   }
   const nouvelle = async () => {

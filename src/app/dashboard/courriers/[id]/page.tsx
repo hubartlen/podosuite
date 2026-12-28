@@ -40,7 +40,7 @@ function Editeur() {
       if (!co) { router.push('/dashboard/courriers'); return }
       const p = Array.isArray(co.patient) ? co.patient[0] : co.patient
       const [{ data: prat }, { data: cabs }, { data: bil }, { data: dest }] = await Promise.all([
-        supabase.from('praticiens').select('*').eq('id', u).single(),
+        supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', u).single(),
         supabase.from('cabinets').select('id, nom, adresse').eq('praticien_id', u).order('created_at'),
         p ? supabase.from('bilans').select('id, date_bilan, format, donnees, remarques').eq('patient_id', p.id).eq('praticien_id', u).order('date_bilan', { ascending: false }) : Promise.resolve({ data: [] } as any),
         supabase.from('courriers').select('destinataire').eq('praticien_id', u).neq('id', id).order('created_at', { ascending: false }).limit(60),

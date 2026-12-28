@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
+import { chargerPraticien, envoyerDocument } from '@/lib/praticien'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Patient } from '@/types'
@@ -107,7 +108,7 @@ export default function NewBilanClient() {
     if (dl && bilan) {
       const patient = patients.find(p => p.id === patientId)!
       const { genererPDFBilan } = await import('@/lib/pdf-bilan')
-      const doc = genererPDFBilan(bilan, patient)
+      const doc = genererPDFBilan(bilan, patient, await chargerPraticien())
       doc.save(`Bilan_${patient.nom}_${patient.prenom}_${form.date_bilan}.pdf`)
     }
     setSaved(true); setLastBilan(bilan)
@@ -121,13 +122,12 @@ export default function NewBilanClient() {
     setSending(true)
     const patient = patients.find(p => p.id === patientId)!
     const { genererPDFBilan } = await import('@/lib/pdf-bilan')
-    const doc = genererPDFBilan(lastBilan, patient)
-    const pdfBase64 = doc.output('datauristring').split(',')[1]
-    const res = await fetch('/api/send-bilan', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: emailTo, bilan: lastBilan, patient, pdfBase64 })
-    })
-    if (res.ok) setEmailSent(true); else alert('Erreur envoi email')
+    const doc = genererPDFBilan(lastBilan, patient, await chargerPraticien())
+    try {
+      const r = await envoyerDocument({ route: '/api/send-bilan', corps: { bilan: lastBilan, patient }, doc, to: emailTo, fichier: `Bilan_${patient.nom}_${patient.prenom}_${lastBilan.date_bilan}.pdf`, sujet: 'Votre bilan podologique', texte: `Bonjour ${patient.prenom} ${patient.nom},\n\nVeuillez trouver ci-joint votre bilan podologique.` })
+      if (r === 'envoye') setEmailSent(true)
+      else alert('Le PDF est téléchargé et ta messagerie s’ouvre : ajoute le PDF en pièce jointe, puis envoie.')
+    } catch (err: any) { alert('Envoi impossible : ' + err.message) }
     setSending(false)
   }
 

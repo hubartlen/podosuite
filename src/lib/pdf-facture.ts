@@ -1,66 +1,37 @@
 import jsPDF from 'jspdf'
 import { Facture, Patient } from '@/types'
-import { SIGNATURE_B64 } from './signature'
+import { enteteDe } from './entete'
+import { formatImage, nomDe, signatureDe } from './praticien'
 
-interface Praticien {
-  nom: string
-  prenom: string
-  titre?: string
-  telephone?: string
-  email?: string
-  rpps?: string
-  am?: string
-  adresse?: string
-  code_postal?: string
-  ville?: string
-}
-
-export function genererPDFFacture(facture: Facture, patient: Patient, praticien?: Praticien, docExistant?: jsPDF): jsPDF {
+export function genererPDFFacture(facture: Facture, patient: Patient, praticien?: any, docExistant?: jsPDF): jsPDF {
   const doc = docExistant ? docExistant : new jsPDF({ unit: 'mm', format: 'a4' })
   if (docExistant) doc.addPage()
   const W = 210
   const ml = 20
   const mr = 20
 
-  // Infos praticien — dynamiques si disponibles, sinon fallback
-  const prat = {
-    nom: praticien ? `${praticien.prenom} ${praticien.nom}` : 'Arthur Le Neué',
-    titre: praticien?.titre || 'Pédicure Podologue DE',
-    adresseComplete: praticien?.adresse
-      ? `${praticien.adresse} ${praticien.code_postal || ''} ${praticien.ville || ''}`.trim()
-      : '4 rue saint Just 93210 La Plaine Saint Denis',
-    telephone: praticien?.telephone || '0689405105',
-    email: praticien?.email || 'Arthur.leneue@gmail.com',
-    rpps: praticien?.rpps || '10111902820',
-    am: praticien?.am || '938002623',
-  }
-
-  // Cabinet ville pour l'en-tête
-  const cabinetVilles: Record<string, string> = {
-    'saint-denis': 'SAINT DENIS',
-    'livry-gargan': 'LIVRY GARGAN',
-  }
-  const cleCab = String((facture as any).cabinet || 'saint-denis').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-')
-  const cabinetVille = cabinetVilles[cleCab] || String((facture as any).cabinet || 'SAINT DENIS').toUpperCase()
+  const e = enteteDe(praticien, 'facture', (facture as any).cabinet)
+  const cabinetVille = String(e.ville).replace(/-/g, ' ').toUpperCase()
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(30, 30, 30)
   let y = 20
-  doc.text(`Monsieur ${prat.nom}`, ml, y); y += 5
-  doc.text(prat.titre, ml, y); y += 5
-  doc.text(prat.adresseComplete, ml, y); y += 5
-  doc.text(prat.telephone, ml, y); y += 5
-  doc.text(prat.email, ml, y); y += 5
-  doc.text(`N° RPPS : ${prat.rpps}`, ml, y); y += 5
-  doc.text(`N° AM: ${prat.am}`, ml, y)
+  for (const ligne of [e.nom, ...e.lignes]) { doc.text(ligne, ml, y); y += 5 }
+  if (e.logo) {
+    try {
+      const { width, height } = doc.getImageProperties(e.logo)
+      const k = Math.min(50 / width, 25 / height)
+      doc.addImage(e.logo, formatImage(e.logo), W - mr - width * k, 16, width * k, height * k)
+    } catch (err) { console.error('Logo :', err) }
+  }
 
   y = 80
   const dateFmt = new Date(facture.date_facture).toLocaleDateString('fr-FR', {
     day: '2-digit', month: '2-digit', year: 'numeric'
   })
   doc.setFontSize(12)
-  doc.text(`${cabinetVille}, le ${dateFmt}`, W / 2, y, { align: 'center' })
+  doc.text((cabinetVille ? cabinetVille + ', le ' : 'Le ') + dateFmt, W / 2, y, { align: 'center' })
 
   y = 105
   doc.setFontSize(20)
@@ -108,15 +79,15 @@ export function genererPDFFacture(facture: Facture, patient: Patient, praticien?
   }
 
   // Signature
-  try {
-    const sigData = SIGNATURE_B64.includes(',') ? SIGNATURE_B64.split(',')[1] : SIGNATURE_B64
-    doc.addImage(sigData, 'PNG', W - mr - 50, 210, 40, 18)
-  } catch(e) { console.error('Signature error:', e) }
+  const signature = signatureDe(praticien)
+  if (signature) {
+    try { doc.addImage(signature, formatImage(signature), W - mr - 50, 210, 40, 18) } catch (err) { console.error('Signature :', err) }
+  }
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(11)
   doc.setTextColor(30, 30, 30)
-  doc.text(prat.nom, W - mr - 30, 232, { align: 'center' })
+  doc.text(nomDe(praticien), W - mr - 30, 232, { align: 'center' })
 
   doc.setDrawColor(200, 200, 200)
   doc.setLineWidth(0.2)

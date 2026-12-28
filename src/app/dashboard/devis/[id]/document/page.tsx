@@ -16,7 +16,7 @@ export default function DocumentDevisPage() {
       if (!session) { router.push('/auth/login'); return }
       const { data: dv } = await supabase.from('devis').select('*, patient:patients(*), cabinet:cabinets(id, nom, adresse)').eq('id', id).eq('praticien_id', session.user.id).single()
       if (!dv) { router.push('/dashboard/devis'); return }
-      const { data: prat } = await supabase.from('praticiens').select('*').eq('id', session.user.id).single()
+      const { data: prat } = await supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single()
       setV({ dv, prat })
       const p = Array.isArray(dv.patient) ? dv.patient[0] : dv.patient
       document.title = 'Devis ' + dv.numero + ' ' + (p?.nom || '')

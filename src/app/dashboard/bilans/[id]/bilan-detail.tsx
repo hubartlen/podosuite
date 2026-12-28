@@ -1,7 +1,9 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download, User, Calendar, FileText, Mail } from 'lucide-react'
 import { Bilan, Patient } from '@/types'
+import { chargerPraticien, envoyerDocument } from '@/lib/praticien'
+import { enteteDe } from '@/lib/entete'
 
 const LABELS: Record<string, Record<string, string>> = {
   infection_tegumentaire: { aucune: 'Aucune', mycose: 'Mycose', verrue: 'Verrue(s)', intertrigo: 'Intertrigo' },
@@ -33,27 +35,27 @@ export default function BilanDetail({ bilan, patient }: { bilan: Bilan & { patie
   const [emailTo, setEmailTo] = useState(patient.email || '')
   const [sending, setSending] = useState(false)
   const [emailSent, setEmailSent] = useState(false)
+  const [praticien, setPraticien] = useState<any>(null)
+  useEffect(() => { chargerPraticien().then(setPraticien) }, [])
+  const entete = enteteDe(praticien, 'bilan')
   const fmtDate = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
 
   const sendEmail = async () => {
     if (!emailTo) return
     setSending(true)
     const { genererPDFBilan } = await import('@/lib/pdf-bilan')
-    const doc = genererPDFBilan(bilan, patient)
-    const pdfBase64 = doc.output('datauristring').split(',')[1]
-    const res = await fetch('/api/send-bilan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: emailTo, bilan, patient, pdfBase64 })
-    })
-    if (res.ok) setEmailSent(true)
-    else alert('Erreur envoi email')
+    const doc = genererPDFBilan(bilan, patient, praticien)
+    try {
+      const r = await envoyerDocument({ route: '/api/send-bilan', corps: { bilan, patient }, doc, to: emailTo, fichier: `Bilan_${patient.nom}_${patient.prenom}_${bilan.date_bilan}.pdf`, sujet: 'Bilan podologique du ' + fmtDate(bilan.date_bilan), texte: `Bonjour ${patient.prenom} ${patient.nom},\n\nVeuillez trouver ci-joint votre bilan podologique.\n\n${entete.nom}` })
+      if (r === 'envoye') setEmailSent(true)
+      else alert('Le PDF est téléchargé et ta messagerie s’ouvre : ajoute le PDF en pièce jointe, puis envoie.')
+    } catch (err: any) { alert('Envoi impossible : ' + err.message) }
     setSending(false)
   }
 
   const handleDownload = async () => {
     const { genererPDFBilan } = await import('@/lib/pdf-bilan')
-    const doc = genererPDFBilan(bilan, patient)
+    const doc = genererPDFBilan(bilan, patient, praticien)
     doc.save(`Bilan_${patient.nom}_${patient.prenom}_${bilan.date_bilan}.pdf`)
   }
 
@@ -87,8 +89,8 @@ export default function BilanDetail({ bilan, patient }: { bilan: Bilan & { patie
         {/* En-tête bleu */}
         <div className="bg-blue-600 px-6 py-4 flex items-center justify-between">
           <div>
-            <p className="text-white font-semibold text-sm">Arthur Le Neué — Pédicure Podologue DE</p>
-            <p className="text-blue-200 text-xs mt-0.5">4 rue saint Just, 93210 La Plaine Saint Denis</p>
+            <p className="text-white font-semibold text-sm">{entete.nom}, {entete.titre}</p>
+            <p className="text-blue-200 text-xs mt-0.5">{entete.adresse}</p>
           </div>
           <p className="text-white font-bold text-sm">BILAN PODOLOGIQUE</p>
         </div>

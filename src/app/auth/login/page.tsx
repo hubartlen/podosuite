@@ -26,7 +26,7 @@ export default function LoginPage() {
         <div style={{textAlign:'center',marginBottom:'40px'}}>
           <div style={{width:'56px',height:'56px',background:'var(--accent)',borderRadius: '8px',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 20px',fontFamily:'Playfair Display, serif',fontSize:'24px',color: 'var(--fg)',fontWeight:'500'}}>P</div>
           <h1 style={{fontFamily:'Playfair Display, serif',fontSize:'28px',color: 'var(--on-dark)',fontWeight:'400',letterSpacing:'-0.01em',marginBottom:'6px'}}>PODian</h1>
-          <p style={{fontSize:'13px',color:'var(--fg-3)',letterSpacing:'0.04em'}}>Cabinet Arthur Le Neué</p>
+          <p style={{fontSize:'13px',color:'var(--fg-3)',letterSpacing:'0.04em'}}>Le logiciel des pédicures‑podologues</p>
         </div>
 
         <form onSubmit={handleLogin}>

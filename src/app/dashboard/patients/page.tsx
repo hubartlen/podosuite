@@ -54,7 +54,7 @@ export default function Patients() {
       toutCharger((a, b) => supabase.from('ordonnances').select('id, patient_id, date_ordonnance, lignes').eq('praticien_id', id).range(a, b)),
       toutCharger((a, b) => supabase.from('devis').select('id, patient_id, numero, statut, date_devis, total').eq('praticien_id', id).range(a, b)),
       toutCharger((a, b) => supabase.from('photos').select('id, patient_id').eq('praticien_id', id).range(a, b)),
-      supabase.from('praticiens').select('*').eq('id', id).single(),
+      supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', id).single(),
     ])
     setPatients(pts); setFactures(fac.filter((f: any) => f.statut !== 'annulee')); setBilans(bil); setOrdos(ord); setDevis(dev); setPhotos(pho)
     setPraticien((prat as any).data)

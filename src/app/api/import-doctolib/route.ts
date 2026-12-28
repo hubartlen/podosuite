@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
+import { compteConnecte } from '@/lib/serveur'
 
 export async function POST(request: Request) {
   try {
+    const compte = await compteConnecte(request)
+    if (!compte) return NextResponse.json({ error: 'Session expirée, reconnecte-toi' }, { status: 401 })
     const { pdf, image, mediaType, praticienNom } = await request.json()
 
     let content: any[]

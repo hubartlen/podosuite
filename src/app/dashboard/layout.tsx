@@ -137,12 +137,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) return
       setUid(session.user.id)
-      const { data: p } = await supabase.from('praticiens').select('prenom, nom, theme').eq('id', session.user.id).single()
+      const { data: p } = await supabase.from('praticiens').select('prenom, nom, theme, signature').eq('id', session.user.id).single()
       if (p?.theme) {
         document.documentElement.dataset.theme = p.theme
         try { localStorage.setItem('podian-theme', p.theme) } catch {}
       }
       setPrat(p)
+      // Reprise unique de la signature d'origine (voir api/signature-initiale)
+      if (p && !p.signature && !localStorage.getItem('podian-signature-reprise')) {
+        const { data: acces } = await supabase.from('acces').select('admin').eq('praticien_id', session.user.id).maybeSingle()
+        if (!acces?.admin) return
+        const r = await fetch('/api/signature-initiale', { method: 'POST', headers: { Authorization: 'Bearer ' + session.access_token } })
+        if (r.ok) localStorage.setItem('podian-signature-reprise', '1')
+      }
     })()
   }, [])
 

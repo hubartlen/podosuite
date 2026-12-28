@@ -28,7 +28,7 @@ export default function EditeurOrdonnance() {
       const { data: od } = await supabase.from('ordonnances').select('*, patient:patients(*)').eq('id', id).eq('praticien_id', session.user.id).single()
       if (!od) { router.push('/dashboard/ordonnances'); return }
       const [{ data: prat }, { data: cabs }] = await Promise.all([
-        supabase.from('praticiens').select('*').eq('id', session.user.id).single(),
+        supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single(),
         supabase.from('cabinets').select('id, nom, adresse').eq('praticien_id', session.user.id).order('created_at'),
       ])
       if (od.modele_id) {

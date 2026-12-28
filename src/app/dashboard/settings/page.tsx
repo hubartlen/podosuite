@@ -3,8 +3,11 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
+import ReglageEntetes from './entetes'
+import ChampSignature from './signature'
+import Inviter from './inviter'
 
-interface Cabinet { id?: string; nom: string; adresse: string; retrocession: number | null; tarifs: Tarif[] }
+interface Cabinet { id?: string; nom: string; adresse: string; telephone: string; retrocession: number | null; tarifs: Tarif[] }
 interface Tarif { id?: string; designation: string; prix: number; ordre: number; couleur_doctolib: string | null }
 
 const THEMES = [
@@ -19,7 +22,9 @@ function SettingsContent() {
   const searchParams = useSearchParams()
   const welcome = searchParams.get('welcome') === '1'
 
-  const [praticien, setPraticien] = useState({ nom: '', prenom: '', titre: 'Pédicure Podologue DE', email: '', telephone: '', rpps: '', am: '', adresse: '', code_postal: '', ville: '', retrocession: 60 })
+  const [praticien, setPraticien] = useState({ nom: '', prenom: '', titre: 'Pédicure Podologue DE', email: '', telephone: '', rpps: '', am: '', adresse: '', code_postal: '', ville: '', retrocession: 100, civilite: '', siret: '', signature: '', entetes: {} as any })
+  const [signatureChargee, setSignatureChargee] = useState('')
+  const [onglet, setOnglet] = useState('profil')
   const [cabinets, setCabinets] = useState<Cabinet[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -44,11 +49,13 @@ function SettingsContent() {
       if (!session) { router.push('/auth/login'); return }
 
       const { data: p } = await supabase.from('praticiens').select('*').eq('id', session.user.id).single()
-      if (p) setPraticien({ nom: p.nom || '', prenom: p.prenom || '', titre: p.titre || 'Pédicure Podologue DE', email: p.email || '', telephone: p.telephone || '', rpps: p.rpps || '', am: p.am || '', adresse: p.adresse || '', code_postal: p.code_postal || '', ville: p.ville || '', retrocession: p.retrocession || 60 })
+      if (p) setSignatureChargee(p.signature || '')
+      if (p) setPraticien({ nom: p.nom || '', prenom: p.prenom || '', titre: p.titre || 'Pédicure Podologue DE', email: p.email || '', telephone: p.telephone || '', rpps: p.rpps || '', am: p.am || '', adresse: p.adresse || '', code_postal: p.code_postal || '', ville: p.ville || '', retrocession: p.retrocession ?? 100, civilite: p.civilite || '', siret: p.siret || '', signature: p.signature || '', entetes: p.entetes || {} })
 
       const { data: cabs } = await supabase.from('cabinets').select('*, tarifs(*)').eq('praticien_id', session.user.id).order('created_at')
       if (cabs) setCabinets(cabs.map((c: any) => ({
         ...c,
+        telephone: c.telephone || '',
         retrocession: c.retrocession ?? null,
         tarifs: (c.tarifs || []).map((t: any) => ({ ...t, couleur_doctolib: t.couleur_doctolib ?? '' })).sort((a: Tarif, b: Tarif) => a.ordre - b.ordre)
       })))
@@ -65,8 +72,10 @@ function SettingsContent() {
     if (!session) { setSaving(false); return }
     const erreurs: string[] = []
 
-    const { error: errPrat } = await supabase.from('praticiens').upsert({ id: session.user.id, ...praticien, updated_at: new Date().toISOString() })
+    const { signature, ...profil } = praticien
+    const { error: errPrat } = await supabase.from('praticiens').upsert({ id: session.user.id, ...profil, civilite: praticien.civilite || null, ...(signature !== signatureChargee ? { signature: signature || null } : {}), updated_at: new Date().toISOString() })
     if (errPrat) erreurs.push('Profil : ' + errPrat.message)
+    else setSignatureChargee(signature)
 
     // Supprimer en base les cabinets retirés de la liste
     const idsGardes = cabinets.map(c => c.id).filter(Boolean) as string[]
@@ -81,7 +90,7 @@ function SettingsContent() {
 
     const cabinetsAJour: Cabinet[] = []
     for (const cab of cabinets) {
-      const champs = { nom: cab.nom, adresse: cab.adresse, retrocession: cab.retrocession }
+      const champs = { nom: cab.nom, adresse: cab.adresse, telephone: cab.telephone || null, retrocession: cab.retrocession }
       let cabId = cab.id
       if (!cabId) {
         const { data, error } = await supabase.from('cabinets').insert({ praticien_id: session.user.id, ...champs }).select().single()
@@ -118,7 +127,7 @@ function SettingsContent() {
     if (session) await supabase.from('praticiens').update({ theme: cle }).eq('id', session.user.id)
   }
 
-  const addCabinet = () => setCabinets(c => [...c, { nom: '', adresse: '', retrocession: 100, tarifs: [] }])
+  const addCabinet = () => setCabinets(c => [...c, { nom: '', adresse: '', telephone: '', retrocession: 100, tarifs: [] }])
   const removeCabinet = (i: number) => {
     if (!confirm('Supprimer ce cabinet et ses tarifs ? La suppression sera effective après avoir cliqué sur Enregistrer.')) return
     setCabinets(c => c.filter((_, idx) => idx !== i))
@@ -136,25 +145,33 @@ function SettingsContent() {
   if (loading) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh' }}><div style={{ width: '28px', height: '28px', border: '2px solid var(--line)', borderTopColor: 'var(--accent)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }}></div><style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style></div>
 
   return (
-    <div style={{ padding: '32px 36px', maxWidth: '800px' }}>
+    <div style={{ padding: '32px 36px', maxWidth: onglet === 'entetes' ? '1180px' : '800px', width: '100%' }}>
       {welcome && (
         <div style={{ background: 'var(--surface-3)', border: '1px solid var(--accent)', borderRadius: '8px', padding: '16px 20px', marginBottom: '24px', fontSize: '14px', color: 'var(--fg-2)' }}>
-          Bienvenue sur PODian ! Complète ton profil pour personnaliser tes bilans et factures.
+          Bienvenue sur PODian. Commence ici : complète ton profil et ajoute ta signature, crée ton cabinet et tes tarifs, puis vérifie tes en‑têtes. Pense à enregistrer.
         </div>
       )}
 
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: '28px' }}>
         <div>
           <h1 style={{ fontFamily: 'Playfair Display, serif', fontSize: '28px', color: 'var(--fg)', fontWeight: '400' }}>Réglages</h1>
-          <p style={{ fontSize: '13px', color: 'var(--fg-3)', marginTop: '4px' }}>Ton profil et tes cabinets</p>
+          <p style={{ fontSize: '13px', color: 'var(--fg-3)', marginTop: '4px' }}>Ton profil, tes cabinets et tes documents</p>
         </div>
         <button onClick={handleSave} disabled={saving} style={{ padding: '11px 22px', background: 'var(--dark)', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: '500', color: 'var(--on-dark)', cursor: 'pointer', fontFamily: 'Inter, sans-serif', opacity: saving ? 0.7 : 1 }}>
           {saved ? '✓ Enregistré' : saving ? 'Enregistrement...' : 'Enregistrer'}
         </button>
       </div>
 
+      <div role="tablist" aria-label="Réglages" className="m-onglets-page" style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--line)', marginBottom: 20, overflowX: 'auto' }}>
+        {[['profil', 'Profil'], ['cabinets', 'Cabinets et tarifs'], ['entetes', 'En‑têtes'], ['apparence', 'Apparence']].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={onglet === k} onClick={() => setOnglet(k)} style={{ minHeight: 44, padding: '0 14px', border: 'none', borderBottom: '2px solid ' + (onglet === k ? 'var(--accent)' : 'transparent'), background: 'none', color: onglet === k ? 'var(--fg)' : 'var(--fg-3)', fontSize: 15, fontWeight: onglet === k ? 600 : 500, whiteSpace: 'nowrap', cursor: 'pointer' }}>{l}</button>
+        ))}
+      </div>
+
+      {onglet === 'entetes' && <ReglageEntetes praticien={praticien} cabinets={cabinets} onChange={entetes => setPraticien(p => ({ ...p, entetes }))} />}
+
       {/* Apparence */}
-      <div style={sectionStyle}>
+      {onglet === 'apparence' && <div style={sectionStyle}>
         <h2 style={sectionTitle}>Apparence</h2>
         <div className="m-deuxcol" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 12 }}>
           {THEMES.map(t => (
@@ -175,26 +192,32 @@ function SettingsContent() {
           ))}
         </div>
         <p style={{ fontSize: 12, color: 'var(--fg-3)', marginTop: 12 }}>Le thème s'applique tout de suite et sur tous tes appareils. Tes bilans et factures imprimés gardent leur présentation.</p>
-      </div>
+      </div>}
 
+      {onglet === 'profil' && <>
       {/* Identité */}
       <div style={sectionStyle}>
         <h2 style={sectionTitle}>Identité du praticien</h2>
         <div className="m-empile" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-          {[['nom', 'Nom', 'Le Neué'], ['prenom', 'Prénom', 'Arthur'], ['titre', 'Titre', 'Pédicure Podologue DE'], ['telephone', 'Téléphone', '06 89 40 51 05'], ['email', 'Email', 'contact@cabinet.fr'], ['rpps', 'N° RPPS', '10111902820'], ['am', 'N° AM', '938002623']].map(([key, label, ph]) => (
+          {[['prenom', 'Prénom', ''], ['nom', 'Nom', ''], ['titre', 'Titre', 'Pédicure Podologue DE'], ['telephone', 'Téléphone', '06 00 00 00 00'], ['email', 'Email', 'contact@cabinet.fr'], ['rpps', 'N° RPPS', '11 chiffres'], ['am', 'N° AM', '9 chiffres'], ['siret', 'SIRET', '14 chiffres']].map(([key, label, ph]) => (
             <div key={key}>
               <label style={labelStyle}>{label}</label>
               <input value={(praticien as any)[key]} onChange={e => setPraticien(p => ({ ...p, [key]: e.target.value }))} placeholder={ph} style={inputStyle} />
             </div>
           ))}
+          <div>
+            <label style={labelStyle} htmlFor="civilite">Civilité sur les factures</label>
+            <select id="civilite" value={praticien.civilite} onChange={e => setPraticien(p => ({ ...p, civilite: e.target.value }))} style={inputStyle}><option value="">Ne pas afficher</option><option value="Mme">Madame</option><option value="M.">Monsieur</option></select>
+          </div>
         </div>
+        <ChampSignature valeur={praticien.signature} onChange={signature => setPraticien(p => ({ ...p, signature }))} />
       </div>
 
       {/* Adresse */}
       <div style={sectionStyle}>
         <h2 style={sectionTitle}>Adresse principale</h2>
         <div className="m-empile" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
-          {[['adresse', 'Adresse', '4 rue saint Just'], ['code_postal', 'Code postal', '93210'], ['ville', 'Ville', 'La Plaine Saint Denis']].map(([key, label, ph]) => (
+          {[['adresse', 'Adresse', '12 rue de la Paix'], ['code_postal', 'Code postal', '75002'], ['ville', 'Ville', 'Paris']].map(([key, label, ph]) => (
             <div key={key}>
               <label style={labelStyle}>{label}</label>
               <input value={(praticien as any)[key]} onChange={e => setPraticien(p => ({ ...p, [key]: e.target.value }))} placeholder={ph} style={inputStyle} />
@@ -221,14 +244,17 @@ function SettingsContent() {
               </div>
             </div>
             <p style={{ fontSize:'12px', color:'var(--fg-3)', marginTop:'8px' }}>
-              Sur 1000 € de CA, votre part nette sera de <strong style={{ color: 'var(--fg)' }}>{Math.round(1000 * praticien.retrocession / 100)} €</strong>. Chaque cabinet peut avoir sa propre part, réglable ci-dessous.
+              Sur 1000 € de CA, votre part nette sera de <strong style={{ color: 'var(--fg)' }}>{Math.round(1000 * praticien.retrocession / 100)} €</strong>. Chaque cabinet peut avoir sa propre part, réglable dans « Cabinets et tarifs ».
             </p>
           </div>
         </div>
       </div>
 
+      <Inviter style={sectionStyle} titre={sectionTitle} />
+      </>}
+
       {/* Cabinets */}
-      <div style={sectionStyle}>
+      {onglet === 'cabinets' && <div style={sectionStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', paddingBottom: '12px', borderBottom: '1px solid var(--surface-3)' }}>
           <h2 style={{ fontFamily: 'Playfair Display, serif', fontSize: '16px', color: 'var(--fg)', fontWeight: '400' }}>Cabinets & tarifs</h2>
           <button onClick={addCabinet} style={{ padding: '7px 14px', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: '8px', fontSize: '12px', color: 'var(--fg-2)', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}>+ Ajouter un cabinet</button>
@@ -243,13 +269,17 @@ function SettingsContent() {
             <div className="m-cabinet" style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
               <div style={{ flex: 1 }}>
                 <label style={labelStyle}>Nom du cabinet</label>
-                <input value={cab.nom} onChange={e => updateCabinet(ci, 'nom', e.target.value)} placeholder="Cabinet Saint-Denis" style={inputStyle} />
+                <input value={cab.nom} onChange={e => updateCabinet(ci, 'nom', e.target.value)} placeholder="Cabinet du centre" style={inputStyle} />
               </div>
               <div style={{ flex: 2 }}>
                 <label style={labelStyle}>Adresse</label>
-                <input value={cab.adresse} onChange={e => updateCabinet(ci, 'adresse', e.target.value)} placeholder="4 rue saint Just, 93210 La Plaine Saint Denis" style={inputStyle} />
+                <input value={cab.adresse} onChange={e => updateCabinet(ci, 'adresse', e.target.value)} placeholder="12 rue de la Paix, 75002 Paris" style={inputStyle} />
               </div>
-              <div style={{ width: '110px', flexShrink: 0 }}>
+              <div style={{ width: '150px', flexShrink: 0 }}>
+                <label style={labelStyle}>Téléphone</label>
+                <input type="tel" value={cab.telephone} onChange={e => updateCabinet(ci, 'telephone', e.target.value)} style={inputStyle} />
+              </div>
+              <div style={{ width: '90px', flexShrink: 0 }}>
                 <label style={labelStyle}>Ma part (%)</label>
                 <input
                   type="number" min={0} max={100}
@@ -281,7 +311,7 @@ function SettingsContent() {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
       {modifie && (
         <div className="m-sur-onglets" style={{ position: 'sticky', bottom: 20, marginTop: 20, background: 'var(--dark)', color: 'var(--on-dark)', borderRadius: 8, padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, boxShadow: '0 6px 24px rgba(0,0,0,.25)', zIndex: 20 }}>
           <span style={{ fontSize: 14 }}>Modifications non enregistrées</span>

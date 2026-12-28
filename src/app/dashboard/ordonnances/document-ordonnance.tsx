@@ -1,5 +1,7 @@
 'use client'
-import { SIGNATURE_B64 } from '@/lib/signature'
+import EnTeteDocument from '@/components/en-tete-document'
+import { enteteDe } from '@/lib/entete'
+import { signatureDe } from '@/lib/praticien'
 
 const C = { ink: '#1a1410', texte: '#2b241e', brun: '#4a3f35', gris: '#6b6255', filet: '#d9d1c4', lin: '#f5f2ee' }
 const SERIF = "'Playfair Display', Georgia, serif"
@@ -12,7 +14,6 @@ export default function DocumentOrdonnance({ o, patient, praticien, cabinet }: a
   const civ = patient?.sexe === 'M' ? 'M.' : patient?.sexe === 'F' ? 'Mme' : ''
   const dn = patient?.date_naissance ? new Date(patient.date_naissance) : null
   const age = dn ? Math.floor((Date.now() - dn.getTime()) / (365.25 * 24 * 3600 * 1000)) : null
-  const adresse = cabinet?.adresse || [praticien?.adresse, [praticien?.code_postal, praticien?.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')
   const nomPraticien = [praticien?.prenom, praticien?.nom].filter(Boolean).join(' ')
   const remplir = (t: any) => {
     const civ2 = patient?.sexe === 'M' ? 'M.' : patient?.sexe === 'F' ? 'Mme' : ''
@@ -20,7 +21,7 @@ export default function DocumentOrdonnance({ o, patient, praticien, cabinet }: a
     const dateTxt = o.date_ordonnance ? new Date(String(o.date_ordonnance).slice(0, 10) + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
     return String(t || '').replace(/\{patient\}/g, nomP).replace(/\{date\}/g, dateTxt).replace(/\{praticien\}/g, [praticien?.prenom, praticien?.nom].filter(Boolean).join(' ')).replace(/\{e\}/g, patient?.sexe === 'F' ? 'e' : patient?.sexe === 'M' ? '' : '(e)')
   }
-  const signature = SIGNATURE_B64 ? (String(SIGNATURE_B64).startsWith('data:') ? SIGNATURE_B64 : 'data:image/png;base64,' + SIGNATURE_B64) : null
+  const signature = signatureDe(praticien)
 
   const bloc = (liste: any[]) => liste.map((l: any, i: number) => (
     <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 18 }}>
@@ -40,15 +41,7 @@ export default function DocumentOrdonnance({ o, patient, praticien, cabinet }: a
   return (
     <div className="podian-doc" style={{ width: 794, minHeight: 1123, boxSizing: 'border-box', padding: '60px 72px 60px', background: '#ffffff', fontFamily: 'Inter, "Helvetica Neue", sans-serif', color: C.texte, fontSize: 14, lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 30 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12.5, color: C.brun }}>
-          <div style={{ fontFamily: SERIF, fontSize: 20, color: C.ink }}>{nomPraticien}</div>
-          <div>{praticien?.titre || 'Pédicure-Podologue D.E.'}</div>
-          {adresse && <div>{adresse}</div>}
-          {praticien?.telephone && <div>{praticien.telephone}</div>}
-          {praticien?.email && <div>{praticien.email}</div>}
-          {praticien?.rpps && <div>N° RPPS : {praticien.rpps}</div>}
-          {praticien?.am && <div>N° AM : {praticien.am}</div>}
-        </div>
+        <EnTeteDocument e={enteteDe(praticien, 'ordonnance', cabinet)} taille={20} />
         <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div style={{ fontSize: 12.5, color: C.brun }}>{(cabinet?.nom ? cabinet.nom + ', le ' : 'Le ') + dateLongue(o.date_ordonnance)}</div>
           <div style={{ fontFamily: SERIF, fontSize: 19, color: C.ink, marginTop: 14 }}>{[civ, patient?.nom?.toUpperCase(), patient?.prenom].filter(Boolean).join(' ') || '[Patient]'}</div>

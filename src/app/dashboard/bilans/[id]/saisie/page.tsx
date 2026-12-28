@@ -85,7 +85,7 @@ export default function SaisieBilan() {
       if (!b) { router.push('/dashboard/patients'); return }
       if (b.format !== 2) { router.replace(`/dashboard/bilans/${id}`); return }
       const [{ data: prat }, { data: cabs }] = await Promise.all([
-        supabase.from('praticiens').select('*').eq('id', session.user.id).single(),
+        supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single(),
         supabase.from('cabinets').select('id, nom, adresse').eq('praticien_id', session.user.id).order('created_at'),
       ])
       const dn = normaliser(b.donnees)

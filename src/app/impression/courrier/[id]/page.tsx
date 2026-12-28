@@ -18,7 +18,7 @@ export default function ImpressionCourrier() {
       if (!session) { router.push('/auth/login'); return }
       const { data: co } = await supabase.from('courriers').select('*, patient:patients(*), cabinet:cabinets(id, nom, adresse)').eq('id', id).eq('praticien_id', session.user.id).single()
       if (!co) { router.push('/dashboard/courriers'); return }
-      const { data: prat } = await supabase.from('praticiens').select('*').eq('id', session.user.id).single()
+      const { data: prat } = await supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single()
       const patient = un(co.patient)
       setV({ co, prat, patient, cabinet: un(co.cabinet) })
       document.title = 'Courrier ' + (patient?.nom || '') + ' ' + co.date_courrier

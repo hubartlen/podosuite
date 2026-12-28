@@ -17,7 +17,7 @@ export default function DocumentPage() {
       if (!session) { router.push('/auth/login'); return }
       const { data: b } = await supabase.from('bilans').select('*, patient:patients(*), cabinet:cabinets(id, nom, adresse)').eq('id', id).eq('praticien_id', session.user.id).single()
       if (!b) { router.push('/dashboard/patients'); return }
-      const { data: prat } = await supabase.from('praticiens').select('*').eq('id', session.user.id).single()
+      const { data: prat } = await supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single()
       const d = normaliser(b.donnees)
       let photos: string[] = []
       if (d.photos.length) {

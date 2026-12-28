@@ -81,7 +81,7 @@ export default function Agenda() {
       setUid(session.user.id)
       const [{ data: cabs }, { data: prat }] = await Promise.all([
         supabase.from('cabinets').select('id, nom, tarifs(designation, couleur_doctolib, ordre)').eq('praticien_id', session.user.id).order('created_at'),
-        supabase.from('praticiens').select('*').eq('id', session.user.id).single(),
+        supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single(),
       ])
       setCabinets(cabs || []); setPraticien(prat)
     })()

@@ -73,7 +73,7 @@ export default function FichePatient() {
         supabase.from('devis').select('id, numero, date_devis, statut, total, lignes').eq('patient_id', id).eq('praticien_id', u).order('date_devis', { ascending: false }),
         supabase.from('photos').select('id, chemin, legende, created_at').eq('patient_id', id).eq('praticien_id', u).order('created_at', { ascending: false }),
         supabase.from('patient_notes').select('*').eq('patient_id', id).eq('praticien_id', u).order('created_at', { ascending: false }),
-        supabase.from('praticiens').select('*').eq('id', u).single(),
+        supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', u).single(),
       ])
       setFactures((f.data || []).filter((x: any) => x.statut !== 'annulee'))
       setBilans(b.data || []); setOrdos(o.data || []); setDevis(d.data || []); setPhotos(ph.data || [])

@@ -31,7 +31,7 @@ export default function EditeurDevis() {
       const { data: dv } = await supabase.from('devis').select('*, patient:patients(*)').eq('id', id).eq('praticien_id', session.user.id).single()
       if (!dv) { router.push('/dashboard/devis'); return }
       const [{ data: prat }, { data: cabs }] = await Promise.all([
-        supabase.from('praticiens').select('*').eq('id', session.user.id).single(),
+        supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single(),
         supabase.from('cabinets').select('id, nom, adresse, tarifs(designation, prix, ordre)').eq('praticien_id', session.user.id).order('created_at'),
       ])
       if (dv.facture_id) {

@@ -1,6 +1,8 @@
 'use client'
 import { EXAMEN, POSTURE, MARCHE, etapeRemplie } from '@/lib/bilan-v2'
-import { SIGNATURE_B64 } from '@/lib/signature'
+import EnTeteDocument from '@/components/en-tete-document'
+import { enteteDe } from '@/lib/entete'
+import { signatureDe } from '@/lib/praticien'
 
 export const PIED_G = 'M36 10 C50 10 58 24 57 42 C56 58 50 70 50 86 C50 102 55 114 53 127 C51 139 43 144 34 144 C24 144 17 138 16 127 C14 113 20 100 19 86 C18 71 11 60 12 42 C13 24 22 10 36 10 Z'
 export const PIED_D = 'M34 10 C20 10 12 24 13 42 C14 58 20 70 20 86 C20 102 15 114 17 127 C19 139 27 144 36 144 C46 144 53 138 54 127 C56 113 50 100 51 86 C52 71 59 60 58 42 C57 24 48 10 34 10 Z'
@@ -57,7 +59,6 @@ export default function DocumentBilan({ d, patient, praticien, cabinet, date, ph
   const naissance = patient?.date_naissance ? new Date(patient.date_naissance) : null
   const age = naissance ? Math.floor((Date.now() - naissance.getTime()) / (365.25 * 24 * 3600 * 1000)) : null
   const civ = patient?.sexe === 'M' ? 'M.' : patient?.sexe === 'F' ? 'Mme' : ''
-  const adresse = cabinet?.adresse || [praticien?.adresse, [praticien?.code_postal, praticien?.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')
   const lieu = cabinet?.nom || praticien?.ville || ''
   const infosPatient = [
     ['Profession', d.contexte.profession], ['Activité physique', d.contexte.activite], ['Chaussage', d.contexte.chaussage],
@@ -75,21 +76,14 @@ export default function DocumentBilan({ d, patient, praticien, cabinet, date, ph
   const elements = d.semelles.elements.filter((e: any) => e.G || e.D)
   const metaSemelles = [d.semelles.gabarit && `Gabarit ${d.semelles.gabarit}`, d.semelles.type, d.semelles.recouvrement && `Recouvrement ${String(d.semelles.recouvrement).toLowerCase()}`].filter(Boolean)
   const controle = d.semelles.controle ? new Date(`${d.semelles.controle}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
-  const signature = SIGNATURE_B64 ? (String(SIGNATURE_B64).startsWith('data:') ? SIGNATURE_B64 : `data:image/png;base64,${SIGNATURE_B64}`) : null
+  const signature = signatureDe(praticien)
   const nomPraticien = [praticien?.prenom, praticien?.nom].filter(Boolean).join(' ')
   const point = <span style={{ display: 'inline-block', width: 11, height: 11, borderRadius: '50%', background: C.ink }} />
 
   return (
     <div className="podian-doc" style={{ width: 794, boxSizing: 'border-box', padding: '64px 72px 72px', background: '#ffffff', fontFamily: 'Inter, "Helvetica Neue", sans-serif', color: C.texte, fontSize: 14, lineHeight: 1.55, display: 'flex', flexDirection: 'column', gap: 28 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24, paddingBottom: 22, borderBottom: `2px solid ${C.ink}` }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12.5, color: C.brun }}>
-          <div style={{ fontFamily: SERIF, fontSize: 19, color: C.ink }}>{nomPraticien}</div>
-          <div>{praticien?.titre || 'Pédicure-Podologue D.E.'}</div>
-          {adresse && <div>{adresse}</div>}
-          {praticien?.telephone && <div>{praticien.telephone}</div>}
-          {praticien?.email && <div>{praticien.email}</div>}
-          {(praticien?.rpps || praticien?.am) && <div>{[praticien?.rpps && `RPPS ${praticien.rpps}`, praticien?.am && `AM ${praticien.am}`].filter(Boolean).join(', ')}</div>}
-        </div>
+        <EnTeteDocument e={enteteDe(praticien, 'bilan', cabinet)} taille={19} />
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, textAlign: 'right' }}>
           <div style={{ fontFamily: SERIF, fontSize: 34, lineHeight: 1.05, color: C.ink }}>Bilan podologique</div>
           <div style={{ fontSize: 12.5, color: C.brun }}>{lieu ? `${lieu}, le ${dateLongue}` : `Le ${dateLongue}`}</div>

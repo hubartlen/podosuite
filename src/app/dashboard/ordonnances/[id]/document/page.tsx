@@ -15,7 +15,7 @@ export default function ImpressionOrdonnance() {
       if (!session) { router.push('/auth/login'); return }
       const { data: od } = await supabase.from('ordonnances').select('*, patient:patients(*), cabinet:cabinets(id, nom, adresse)').eq('id', id).eq('praticien_id', session.user.id).single()
       if (!od) { router.push('/dashboard/ordonnances'); return }
-      const { data: prat } = await supabase.from('praticiens').select('*').eq('id', session.user.id).single()
+      const { data: prat } = await supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single()
       const patient = Array.isArray(od.patient) ? od.patient[0] : od.patient
       const cabinet = Array.isArray(od.cabinet) ? od.cabinet[0] : od.cabinet
       setV({ od, prat, patient, cabinet })

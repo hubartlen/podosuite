@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server'
+import { compteConnecte } from '@/lib/serveur'
 
 export async function POST(request: Request) {
   try {
+    const compte = await compteConnecte(request)
+    if (!compte) return NextResponse.json({ error: 'Session expirée, reconnecte-toi' }, { status: 401 })
     const { pdf, image, mediaType } = await request.json()
 
+    const { data: prat } = await compte.supabase.from('praticiens').select('prenom, nom').eq('id', compte.user.id).single()
     const prompt = `Analyse ce planning Doctolib. Extrais TOUS les rendez-vous patients visibles.
 
 Retourne UNIQUEMENT ce JSON, sans aucun texte avant ou après :
@@ -17,7 +21,7 @@ Règles :
 - prenom = avec majuscule initiale
 - motif = motif de consultation (ou "" si non visible)
 - Ignorer les créneaux vides, bloqués ou sans nom patient
-- Pour un planning partagé, n'extraire QUE les patients de la colonne "Collab" / Arthur Le Neué, pas les autres praticiens`
+- Pour un planning partagé, n'extraire QUE les patients de la colonne "Collab" ou ${[prat?.prenom, prat?.nom].filter(Boolean).join(' ')}, pas les autres praticiens`
 
     const content: any[] = image
       ? [

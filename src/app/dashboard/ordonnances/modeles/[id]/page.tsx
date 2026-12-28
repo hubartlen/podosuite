@@ -23,7 +23,7 @@ export default function EditeurModele() {
       if (!session) { router.push('/auth/login'); return }
       const [{ data: mo }, { data: prat }, { data: tous }] = await Promise.all([
         supabase.from('ordonnance_modeles').select('*').eq('id', id).eq('praticien_id', session.user.id).single(),
-        supabase.from('praticiens').select('*').eq('id', session.user.id).single(),
+        supabase.from('praticiens').select('*, cabinets(id, nom, adresse, telephone)').eq('id', session.user.id).single(),
         supabase.from('ordonnance_modeles').select('categorie').eq('praticien_id', session.user.id),
       ])
       if (!mo) { router.push('/dashboard/ordonnances?onglet=modeles'); return }

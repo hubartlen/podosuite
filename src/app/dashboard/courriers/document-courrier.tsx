@@ -1,6 +1,8 @@
 'use client'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { SIGNATURE_B64 } from '@/lib/signature'
+import EnTeteDocument from '@/components/en-tete-document'
+import { enteteDe } from '@/lib/entete'
+import { signatureDe } from '@/lib/praticien'
 import { nomPatient } from '@/lib/courriers'
 
 const C = { ink: '#1a1410', texte: '#2b241e', brun: '#4a3f35', gris: '#6b6255', filet: '#d9d1c4' }
@@ -22,23 +24,15 @@ export default function DocumentCourrier({ c, patient, praticien, cabinet }: any
   })
 
   const nomPrat = [praticien?.prenom, praticien?.nom].filter(Boolean).join(' ')
-  const adresse = cabinet?.adresse || [praticien?.adresse, [praticien?.code_postal, praticien?.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')
   const ville = cabinet?.nom || praticien?.ville || ''
   const dn = patient?.date_naissance ? new Date(String(patient.date_naissance).slice(0, 10) + 'T12:00:00') : null
   const concerne = patient ? nomPatient(patient) + (dn && !isNaN(dn.getTime()) ? (patient.sexe === 'M' ? ', né le ' : patient.sexe === 'F' ? ', née le ' : ', né(e) le ') + dn.toLocaleDateString('fr-FR') : '') : ''
-  const sig = SIGNATURE_B64 ? (String(SIGNATURE_B64).startsWith('data:') ? String(SIGNATURE_B64) : 'data:image/png;base64,' + SIGNATURE_B64) : null
+  const sig = signatureDe(praticien)
   const paragraphes = String(c?.corps || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
 
   return (
     <div className="podian-doc" style={{ width: 794, height: 1120, boxSizing: 'border-box', padding: '56px 70px 36px', background: '#ffffff', fontFamily: 'Inter, "Helvetica Neue", Arial, sans-serif', color: C.texte, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 1, fontSize: 12, color: C.brun, flexShrink: 0 }}>
-        <div style={{ fontFamily: SERIF, fontSize: 20, color: C.ink, marginBottom: 2 }}>{nomPrat}</div>
-        <div>{praticien?.titre || 'Pédicure-Podologue D.E.'}</div>
-        {adresse && <div>{adresse}</div>}
-        {praticien?.telephone && <div>{praticien.telephone}</div>}
-        {praticien?.email && <div>{praticien.email}</div>}
-        {(praticien?.rpps || praticien?.am) && <div>{[praticien?.rpps && 'N° RPPS ' + praticien.rpps, praticien?.am && 'N° AM ' + praticien.am].filter(Boolean).join(', ')}</div>}
-      </div>
+      <EnTeteDocument e={enteteDe(praticien, 'courrier', cabinet)} taille={20} />
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 24, flexShrink: 0 }}>
         <div style={{ width: 300, fontSize: 13.5, lineHeight: 1.5 }}>
