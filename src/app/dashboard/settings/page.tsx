@@ -156,7 +156,7 @@ function SettingsContent() {
       {/* Apparence */}
       <div style={sectionStyle}>
         <h2 style={sectionTitle}>Apparence</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 12 }}>
+        <div className="m-deuxcol" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))', gap: 12 }}>
           {THEMES.map(t => (
             <button key={t.cle} type="button" onClick={() => choisirTheme(t.cle)} aria-pressed={theme === t.cle}
               style={{ textAlign: 'left', padding: 10, borderRadius: 8, border: theme === t.cle ? '2px solid ' + t.accent : '1px solid var(--line)', background: '#ffffff', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'inherit' }}>
@@ -180,7 +180,7 @@ function SettingsContent() {
       {/* Identité */}
       <div style={sectionStyle}>
         <h2 style={sectionTitle}>Identité du praticien</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+        <div className="m-empile" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
           {[['nom', 'Nom', 'Le Neué'], ['prenom', 'Prénom', 'Arthur'], ['titre', 'Titre', 'Pédicure Podologue DE'], ['telephone', 'Téléphone', '06 89 40 51 05'], ['email', 'Email', 'contact@cabinet.fr'], ['rpps', 'N° RPPS', '10111902820'], ['am', 'N° AM', '938002623']].map(([key, label, ph]) => (
             <div key={key}>
               <label style={labelStyle}>{label}</label>
@@ -193,7 +193,7 @@ function SettingsContent() {
       {/* Adresse */}
       <div style={sectionStyle}>
         <h2 style={sectionTitle}>Adresse principale</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
+        <div className="m-empile" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
           {[['adresse', 'Adresse', '4 rue saint Just'], ['code_postal', 'Code postal', '93210'], ['ville', 'Ville', 'La Plaine Saint Denis']].map(([key, label, ph]) => (
             <div key={key}>
               <label style={labelStyle}>{label}</label>
@@ -240,7 +240,7 @@ function SettingsContent() {
 
         {cabinets.map((cab, ci) => (
           <div key={ci} style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: '8px', padding: '20px', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
+            <div className="m-cabinet" style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
               <div style={{ flex: 1 }}>
                 <label style={labelStyle}>Nom du cabinet</label>
                 <input value={cab.nom} onChange={e => updateCabinet(ci, 'nom', e.target.value)} placeholder="Cabinet Saint-Denis" style={inputStyle} />
@@ -270,7 +270,7 @@ function SettingsContent() {
               <p style={{ fontSize: '12px', color: 'var(--fg-3)', marginBottom: '12px' }}>La couleur Doctolib sert à reconnaître l'acte dans tes captures d'agenda (ex. : vert clair, violet).</p>
               <a href="/dashboard/settings/motifs" style={{ display: 'inline-block', fontSize: 13, color: 'var(--accent)', marginBottom: 10 }}>Remplir les couleurs automatiquement depuis une capture Doctolib</a>
               {cab.tarifs.map((t, ti) => (
-                <div key={ti} style={{ display: 'flex', gap: '10px', marginBottom: '8px', alignItems: 'center' }}>
+                <div key={ti} className="m-tarif" style={{ display: 'flex', gap: '10px', marginBottom: '8px', alignItems: 'center' }}>
                   <input value={t.designation} onChange={e => updateTarif(ci, ti, 'designation', e.target.value)} placeholder="Soin de pédicurie" style={{ ...inputStyle, flex: 3 }} />
                   <input value={t.couleur_doctolib || ''} onChange={e => updateTarif(ci, ti, 'couleur_doctolib', e.target.value)} placeholder="Couleur Doctolib" style={{ ...inputStyle, flex: 2 }} />
                   <input type="number" value={t.prix} onChange={e => updateTarif(ci, ti, 'prix', parseFloat(e.target.value) || 0)} placeholder="45" style={{ ...inputStyle, flex: 1, textAlign: 'right' }} />
@@ -283,7 +283,7 @@ function SettingsContent() {
         ))}
       </div>
       {modifie && (
-        <div style={{ position: 'sticky', bottom: 20, marginTop: 20, background: 'var(--dark)', color: 'var(--on-dark)', borderRadius: 8, padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, boxShadow: '0 6px 24px rgba(0,0,0,.25)', zIndex: 20 }}>
+        <div className="m-sur-onglets" style={{ position: 'sticky', bottom: 20, marginTop: 20, background: 'var(--dark)', color: 'var(--on-dark)', borderRadius: 8, padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, boxShadow: '0 6px 24px rgba(0,0,0,.25)', zIndex: 20 }}>
           <span style={{ fontSize: 14 }}>Modifications non enregistrées</span>
           <button onClick={handleSave} disabled={saving} style={{ padding: '10px 18px', background: 'var(--accent)', border: 'none', borderRadius: 6, fontSize: 13, fontWeight: 600, color: 'var(--dark)', cursor: 'pointer' }}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
+import './mobile.css'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -21,7 +22,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: 'var(--dark)',
+  viewportFit: 'cover',
+  themeColor: '#f4f4f7',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

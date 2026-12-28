@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
+import { BandeSemaine, Chevron, Feuille, Puces, Segments, jourLong, useMobile } from '@/components/mobile'
 
 const iso = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
 const versDate = (s: string) => new Date(s + 'T12:00:00')
@@ -56,6 +57,7 @@ function disposer(evs: any[]) {
 
 export default function Agenda() {
   const router = useRouter()
+  const mobile = useMobile()
   const [uid, setUid] = useState('')
   const [praticien, setPraticien] = useState<any>(null)
   const [cabinets, setCabinets] = useState<any[]>([])
@@ -71,7 +73,6 @@ export default function Agenda() {
   const [maintenant, setMaintenant] = useState(new Date())
 
   useEffect(() => {
-    if (window.innerWidth < 760) setVue('jour')
     const t = setInterval(() => setMaintenant(new Date()), 60000)
     ;(async () => {
       const supabase = createClient()
@@ -217,6 +218,87 @@ export default function Agenda() {
         <span className="ag-ev-n">{e.nom}</span>
         {hauteur > 40 && <span className="ag-ev-a">{e.acte}</span>}
       </button>
+    )
+  }
+
+  if (mobile) {
+    const choisir = (j: string) => { setRef(j); setSelJour(j) }
+    const passe = (e: any) => selJour < aujourdhui || (selJour === aujourdhui && !!e.heure && minutes(e.heure) + e.duree <= maintenant.getHours() * 60 + maintenant.getMinutes())
+    const mn = maintenant.getHours() * 60 + maintenant.getMinutes()
+    const prochain = selJour === aujourdhui ? evJour.findIndex(e => e.heure && minutes(e.heure) > mn) : -1
+    const cases = vue === 'mois' ? Array.from({ length: Math.round((versDate(fin).getTime() - versDate(debut).getTime()) / 86400000) + 1 }, (_, i) => iso(ajout(versDate(debut), i))) : []
+    return (
+      <div className="m-page" style={{ gap: 14 }}>
+        <Segments label="Vue" valeur={vue === 'mois' ? 'mois' : 'semaine'} onChange={v => { setVue(v); setRef(selJour) }} options={[['semaine', 'Jour'], ['mois', 'Mois']]} />
+        {cabinets.length > 1 && <Puces label="Cabinet" valeur={filtre} onChange={setFiltre} options={[['tous', 'Tous les cabinets'], ...cabinets.map(c => [c.nom, c.nom] as [string, string])]} />}
+        {etat && <p className="m-etat" aria-live="polite">{etat}</p>}
+
+        {vue === 'mois' ? (
+          <div className="m-bande">
+            <div className="m-bande-tete">
+              <b style={{ textTransform: 'capitalize' }}>{titre}</b>
+              <button className="m-rond" aria-label="Mois précédent" onClick={() => deplacer(-1)}><Chevron sens="gauche" /></button>
+              <button className="m-rond" aria-label="Mois suivant" onClick={() => deplacer(1)}><Chevron /></button>
+            </div>
+            <div className="m-calmois">
+              {JOURS.map(j => <span key={j}>{j}</span>)}
+              {cases.map(j => {
+                const n = (parJour.get(j) || []).length
+                return (
+                  <button key={j} data-hors={versDate(j).getMonth() !== refD.getMonth()} data-auj={j === aujourdhui} onClick={() => { choisir(j); setVue('semaine') }}
+                    aria-label={versDate(j).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + n + ' rendez-vous'}>
+                    <b>{versDate(j).getDate()}</b><small>{n || ''}</small>
+                  </button>
+                )
+              })}
+            </div>
+            <p className="m-doux" style={{ margin: '6px 0 0' }}>Le petit chiffre indique le nombre de rendez-vous.</p>
+          </div>
+        ) : (<>
+          <BandeSemaine jour={selJour} onJour={choisir} nombre={j => (parJour.get(j) || []).length} />
+          <section className="m-section">
+            <header><h2>{jourLong(selJour)}</h2></header>
+            {evJour.length > 0 && <span className="m-doux">{evJour.length} rendez-vous, {eurRond(caJour)}</span>}
+            <div className="m-groupe">
+              {!pret && <p className="m-vide" style={{ margin: 0 }}>Chargement…</p>}
+              {pret && evJour.length === 0 && <p className="m-vide" style={{ margin: 0 }}>Aucun rendez-vous ce jour-là.</p>}
+              {evJour.map((e, i) => (
+                <div key={e.cle}>
+                  {i === prochain && <div className="m-maintenant"><span>{String(maintenant.getHours()).padStart(2, '0')}:{String(maintenant.getMinutes()).padStart(2, '0')}</span></div>}
+                  <button className="m-rang m-rdv" data-passe={passe(e)} data-suite={i > 0} onClick={() => setSelEv(e)}>
+                    <span className="m-h">{e.heure || '·'}</span>
+                    <span className="m-trait" style={{ background: e.couleur }} />
+                    <span className="m-corps"><b>{e.nom}</b><small>{e.acte || 'Acte non précisé'}</small></span>
+                    <span className="m-doux m-nb">{e.montant ? eurRond(e.montant) : ''}</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+          {aFacturerJour > 0 && <Link className="m-second" href={'/dashboard/comptabilite/journal?jour=' + selJour}>Ouvrir ce jour dans le Journal</Link>}
+        </>)}
+        <Link className="m-texte" style={{ alignSelf: 'flex-start', margin: 0 }} href="/dashboard/comptabilite">Importer depuis Doctolib</Link>
+
+        <Feuille ouvert={!!selEv} onFermer={() => setSelEv(null)} titre={selEv?.nom || ''}>
+          {selEv && (<>
+            <div className="m-groupe">
+              <div className="m-rang"><span className="m-corps"><span>{versDate(selEv.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span></span><b className="m-nb">{selEv.heure || ''}</b></div>
+              <div className="m-rang"><i style={{ width: 12, height: 12, borderRadius: 4, background: selEv.couleur }} /><span className="m-corps"><span>{selEv.acte || 'Acte non précisé'}</span>{selEv.cabinet && <small>{selEv.cabinet}</small>}</span>{selEv.source === 'recette' && <b className="m-nb">{eur(selEv.montant)}</b>}</div>
+              {selEv.notes && <p className="m-rang" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{selEv.notes}</p>}
+            </div>
+            {selEv.source === 'recette' && (selEv.facturee
+              ? <button className="m-principal" onClick={() => telechargerFacture(selEv)}>Télécharger la facture {String(selEv.numero).replace(/^FAC-\d{4}-/, 'n° ')}</button>
+              : <button className="m-principal" disabled={occupe} onClick={() => facturer(selEv)}>{occupe ? 'Création…' : 'Créer la facture'}</button>)}
+            {selEv.patient_id ? (
+              <div className="m-groupe">
+                <Link className="m-rang" href={'/dashboard/patients/' + selEv.patient_id}><span className="m-corps"><span>Fiche patient</span></span><Chevron /></Link>
+                <Link className="m-rang" href={'/dashboard/bilans/nouveau?patient=' + selEv.patient_id}><span className="m-corps"><span>Nouveau bilan</span></span><Chevron /></Link>
+                <Link className="m-rang" href={'/dashboard/ordonnances/nouvelle?patient=' + selEv.patient_id}><span className="m-corps"><span>Attestation de présence</span></span><Chevron /></Link>
+              </div>
+            ) : <p className="m-etat">Ce rendez-vous n’est relié à aucune fiche patient. Ouvre le Journal pour le relier automatiquement.</p>}
+          </>)}
+        </Feuille>
+      </div>
     )
   }
 

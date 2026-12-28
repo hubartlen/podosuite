@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
+import { BoutonApercu } from '@/components/mobile'
 import { ETAPES, EXAMEN, POSTURE, MARCHE, TYPES_SEMELLES, RECOUVREMENTS, normaliser, etapeRemplie, syntheseProposee } from '@/lib/bilan-v2'
 import DocumentBilan, { Pied } from '@/app/dashboard/bilans/document-bilan'
 
@@ -489,6 +490,7 @@ export default function SaisieBilan() {
           <DocumentBilan d={d} patient={patient} praticien={praticien} cabinet={cabinet} date={date} photos={photos} actif={etape} />
         </div>
       </aside>
+      <BoutonApercu><DocumentBilan d={d} patient={patient} praticien={praticien} cabinet={cabinet} date={date} photos={photos} actif={etape} /></BoutonApercu>
     </div>
   )
 }

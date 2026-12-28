@@ -60,7 +60,7 @@ function NouveauBilan() {
   return (
     <div style={{ padding: '36px 40px', maxWidth: 1100, fontFamily: 'Inter, sans-serif', color: 'var(--fg)' }}>
       <h1 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 32, fontWeight: 400, margin: '0 0 24px' }}>Nouveau bilan podologique</h1>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 24, alignItems: 'start' }}>
+      <div className="m-empile" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 320px', gap: 24, alignItems: 'start' }}>
         <div style={carte}>
           <label style={etiquette}>Patient
             {choisi ? (
@@ -85,7 +85,7 @@ function NouveauBilan() {
           {!choisi && q && filtres.length === 0 && (
             <p style={{ margin: 0, fontSize: 13, color: 'var(--fg-3)' }}>Aucun patient trouvé. <Link href="/dashboard/patients/new" style={{ color: 'var(--fg)' }}>Créer le patient</Link></p>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <div className="m-empile" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
             <label style={etiquette}>Date du bilan<input type="date" value={date} onChange={e => setDate(e.target.value)} style={champ} /></label>
             <div style={etiquette}>Cabinet
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

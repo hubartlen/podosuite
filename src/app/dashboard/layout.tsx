@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { useEffect, useRef, useState } from 'react'
+import { Chevron, Feuille, useMobile } from '@/components/mobile'
 
 const svg = (d: React.ReactNode, taille = 18) => (
   <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -18,11 +19,9 @@ const IC = {
   reglages: svg(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-2.8 1.2V21a2 2 0 01-4 0v-.1A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.7 1.7 0 003.2 14H3a2 2 0 010-4h.1A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1A1.7 1.7 0 009 4.6V3a2 2 0 014 0v.1a1.7 1.7 0 002.8 1.2l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9c.3.6.9 1 1.6 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z" /></>),
   recherche: svg(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>, 16),
   plus: svg(<path d="M12 5v14M5 12h14" />, 18),
-  fermer: svg(<path d="M6 6l12 12M18 6L6 18" />, 20),
   sortie: svg(<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />, 16),
   gauche: svg(<path d="M15 6l-6 6 6 6" />, 16),
   droite: svg(<path d="M9 6l6 6-6 6" />, 16),
-  points: svg(<><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>, 22),
   facture: svg(<><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path d="M14 2v6h6" /></>, 16),
   patient: svg(<><circle cx="10" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0112 0v1M19 8v6M16 11h6" /></>, 16),
 }
@@ -50,6 +49,11 @@ const CREER = [
   { href: '/dashboard/patients/new', label: 'Patient', touche: 'p', fond: '#efe4f4', texte: '#6a3f7c', icon: IC.patient },
   { href: '/dashboard/comptabilite/charges', label: 'Charge', touche: 'c', fond: '#fbe3d8', texte: '#9a3b16', icon: svg(<path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />, 16) },
 ]
+
+/* Écrans principaux du téléphone : leur nom est dans la barre du haut. */
+const RACINES: Record<string, string> = {
+  '/dashboard': 'Accueil', '/dashboard/calendrier': 'Agenda', '/dashboard/patients': 'Patients', '/dashboard/comptabilite/journal': 'Journal',
+}
 
 const CSS = `
 .nvg-barre{width:240px;background:var(--dark);color:var(--on-dark);display:flex;flex-direction:column;gap:12px;padding:18px 14px;box-sizing:border-box;position:sticky;top:0;height:100vh;flex-shrink:0;z-index:40;font-family:Inter,sans-serif}
@@ -105,24 +109,12 @@ const CSS = `
 .nvg-res[data-sel=true]{background:var(--surface-2)}
 .nvg-res small{color:var(--fg-3)}
 .nvg-rvide{padding:18px;color:var(--fg-3);font-size:14px;margin:0}
-.nvg-mtete{height:56px;background:var(--dark);color:var(--on-dark);display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px;position:sticky;top:0;z-index:40;flex-shrink:0;font-family:Inter,sans-serif}
-.nvg-mbouton{width:44px;height:44px;border:none;background:none;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.nvg-mbas{position:fixed;left:0;right:0;bottom:0;background:var(--dark);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:6px 4px max(10px, env(safe-area-inset-bottom));z-index:45;font-family:Inter,sans-serif}
-.nvg-mb{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--on-dark);opacity:.6;text-decoration:none;font:inherit;font-size:10.5px;background:none;border:none;padding:6px 0;cursor:pointer}
-.nvg-mb[aria-current=page]{opacity:1;color:var(--accent);font-weight:600}
-.nvg-mplus{justify-self:center;width:52px;height:52px;border-radius:8px;border:none;background:var(--accent);color:var(--accent-fg);display:flex;align-items:center;justify-content:center;margin-top:-20px;box-shadow:0 4px 14px rgba(0,0,0,.3);cursor:pointer}
-.nvg-sheet-voile{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:43}
-.nvg-sheet{position:fixed;left:0;right:0;bottom:66px;background:var(--surface);color:var(--fg);border-radius:6px 6px 0 0;padding:12px 16px 18px;z-index:44;font-family:Inter,sans-serif;max-height:70vh;overflow:auto}
-.nvg-sheet h2{font-family:var(--font-display);font-weight:400;font-size:22px;margin:4px 4px 4px}
-.nvg-poignee{width:40px;height:5px;border-radius:5px;background:var(--line);margin:0 auto 6px}
-.nvg-op{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:8px;background:var(--surface-2);color:var(--fg);text-decoration:none;font:inherit;font-size:16px;font-weight:500;border:none;width:100%;margin-top:8px;cursor:pointer;text-align:left;box-sizing:border-box}
-.nvg-op-ic{width:40px;height:40px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--surface-3);color:var(--fg-2)}
 `
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const [isMobile, setIsMobile] = useState(false)
+  const isMobile = useMobile()
   const [replie, setReplie] = useState(false)
   const [menu, setMenu] = useState(false)
   const [plus, setPlus] = useState(false)
@@ -134,13 +126,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [prat, setPrat] = useState<any>(null)
   const [nbBilans, setNbBilans] = useState(0)
   const champ = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768)
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
-  }, [])
 
   useEffect(() => {
     try {
@@ -249,56 +234,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </div>
   )
 
-  if (isMobile) {
-    const actifM = (href: string, exact?: boolean) => (exact ? pathname === href : pathname.startsWith(href))
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: 'var(--bg)' }}>
-        <style>{CSS}</style>
-        <header className="nvg-mtete">
-          <Link href="/dashboard" className="nvg-logo"><span className="nvg-p" style={{ width: 30, height: 30, fontSize: 15 }}>P</span><span className="nvg-nom" style={{ fontSize: 19 }}>PODian</span></Link>
-          <button className="nvg-mbouton" onClick={ouvrirRecherche} aria-label="Rechercher un patient">{svg(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>, 20)}</button>
-        </header>
-        <main style={{ flex: 1, overflow: 'auto', paddingBottom: 84 }}>{children}</main>
-
-        {(menu || plus) && <div className="nvg-sheet-voile" onClick={() => { setMenu(false); setPlus(false) }} />}
-        {menu && (
-          <div className="nvg-sheet" role="dialog" aria-label="Créer">
-            <div className="nvg-poignee" />
-            <h2>Créer</h2>
-            {CREER.map(c => (
-              <Link key={c.href} href={c.href} className="nvg-op"><span className="nvg-op-ic" style={{ background: c.fond, color: c.texte }}>{c.icon}</span>{c.label === 'Charge' ? 'Charge, depuis une photo' : c.label}</Link>
-            ))}
-          </div>
-        )}
-        {plus && (
-          <div className="nvg-sheet" role="dialog" aria-label="Plus">
-            <div className="nvg-poignee" />
-            <h2>Plus</h2>
-            {[{ href: '/dashboard/calendrier', label: 'Agenda', icon: IC.agenda }, { href: '/dashboard/bilans', label: 'Bilans', icon: IC.bilans }, { href: '/dashboard/devis', label: 'Devis', icon: IC.facture }, { href: '/dashboard/ordonnances', label: 'Ordonnances', icon: IC.facture },
-              { href: '/dashboard/comptabilite/journal', label: 'Journal', icon: IC.journal }, { href: '/dashboard/comptabilite/charges', label: 'Charges', icon: IC.charges },
-              REGLAGES].map(l => (
-              <Link key={l.href} href={l.href} className="nvg-op"><span className="nvg-op-ic">{l.icon}</span>{l.label}</Link>
-            ))}
-            <button className="nvg-op" onClick={handleLogout}><span className="nvg-op-ic">{IC.sortie}</span>Se déconnecter</button>
-          </div>
-        )}
-
-        <nav className="nvg-mbas" aria-label="Navigation">
-          <Link href="/dashboard" className="nvg-mb" aria-current={actifM('/dashboard', true) ? 'page' : undefined}>{svg(<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>, 22)}Accueil</Link>
-          <Link href="/dashboard/patients" className="nvg-mb" aria-current={actifM('/dashboard/patients') ? 'page' : undefined}>{svg(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0112 0v1" /></>, 22)}Patients</Link>
-          <button className="nvg-mplus" aria-label={menu ? 'Fermer le menu Créer' : 'Créer'} aria-expanded={menu} onClick={() => { setPlus(false); setMenu(m => !m) }}>{menu ? IC.fermer : svg(<path d="M12 5v14M5 12h14" />, 24)}</button>
-          <Link href="/dashboard/comptabilite" className="nvg-mb" aria-current={actifM('/dashboard/comptabilite') ? 'page' : undefined}>{svg(<><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></>, 22)}Compta</Link>
-          <button className="nvg-mb" aria-expanded={plus} onClick={() => { setMenu(false); setPlus(p => !p) }}>{IC.points}Plus</button>
-        </nav>
-        {modaleRecherche}
-      </div>
-    )
+  const racine = RACINES[pathname]
+  const plein = pathname === '/dashboard/factures/new'
+  const revenir = () => {
+    if (window.history.length > 1) router.back()
+    else router.push(pathname.split('/').slice(0, -1).join('/') || '/dashboard')
   }
+  const onglet = (href: string, label: string, icone: React.ReactNode, exact?: boolean) => (
+    <Link href={href} className="m-onglet" aria-current={(exact ? pathname === href : pathname.startsWith(href)) ? 'page' : undefined}>{icone}{label}</Link>
+  )
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg)' }}>
+    <div className="nvg-app" data-plein={plein} style={{ display: 'flex', minHeight: '100vh', background: 'var(--bg)' }}>
       <style>{CSS}</style>
-      <aside className={'nvg-barre' + (replie ? ' nvg-replie' : '')}>
+      {isMobile ? (
+        <header key="barre" className="m-haut">
+          {racine
+            ? <h1>{racine}</h1>
+            : <button className="m-retour" onClick={revenir}><Chevron sens="gauche" />Retour</button>}
+          <div className="m-haut-droite">
+            {pathname !== '/dashboard/patients' && <button className="m-icone" onClick={ouvrirRecherche} aria-label="Rechercher un patient">{svg(<><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>, 23)}</button>}
+            <button className="m-icone" onClick={() => { setMenu(false); setPlus(true) }} aria-label="Menu" aria-expanded={plus}><span className="m-moi">{initiales || 'P'}</span></button>
+          </div>
+        </header>
+      ) : (
+      <aside key="barre" className={'nvg-barre' + (replie ? ' nvg-replie' : '')}>
         <div className="nvg-tete">
           <Link href="/dashboard" className="nvg-logo" aria-label="PODian, tableau de bord"><span className="nvg-p">P</span>{!replie && <span className="nvg-nom">PODian</span>}</Link>
           {!replie && <button className="nvg-plier" onClick={basculer} aria-label="Replier la barre" title="Replier la barre">{IC.gauche}</button>}
@@ -349,11 +309,54 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           )}
         </div>
       </aside>
+      )}
 
-      <main style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <main key="contenu" style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         {children}
       </main>
-      {modaleRecherche}
+      {isMobile && !plein && (
+        <nav className="m-bas" aria-label="Navigation">
+          {onglet('/dashboard', 'Accueil', svg(<path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z" />, 25), true)}
+          {onglet('/dashboard/calendrier', 'Agenda', svg(<><rect x="3" y="4" width="18" height="17" rx="2.5" /><path d="M3 10h18M8 2v4M16 2v4" /></>, 25))}
+          <button className="m-creer" aria-label="Créer" aria-expanded={menu} onClick={() => { setPlus(false); setMenu(true) }}>{svg(<path d="M12 5v14M5 12h14" strokeWidth="2.4" />, 25)}</button>
+          {onglet('/dashboard/patients', 'Patients', svg(<><circle cx="9" cy="8" r="4" /><path d="M2 21v-1a6 6 0 0112 0v1M16 4a4 4 0 010 8M22 21v-1a5 5 0 00-4-4.9" /></>, 25))}
+          {onglet('/dashboard/comptabilite/journal', 'Journal', svg(<><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z" /><path d="M9 8h6M9 12h6" /></>, 25))}
+        </nav>
+      )}
+      {isMobile && (<>
+        <Feuille ouvert={menu} onFermer={() => setMenu(false)} titre="Créer">
+          <div className="m-groupe" style={{ ['--retrait' as any]: '58px' }}>
+            {CREER.map(c => <Link key={c.href} href={c.href} className="m-rang" onClick={() => setMenu(false)}><span className="m-pic">{c.icon}</span><span className="m-corps"><span>{c.label === 'Charge' ? 'Charge, depuis une photo' : c.label}</span></span><Chevron /></Link>)}
+          </div>
+        </Feuille>
+        <Feuille ouvert={plus} onFermer={() => setPlus(false)} titre={nomComplet || 'Menu'}>
+          <div className="m-groupe" style={{ ['--retrait' as any]: '58px' }}>
+            {[NAV_CABINET[3], NAV_CABINET[4], NAV_GESTION[0], NAV_GESTION[1], NAV_GESTION[3]].map(l => (
+              <Link key={l.href} href={l.href} className="m-rang" onClick={() => setPlus(false)} aria-current={estActif(l) ? 'page' : undefined}>
+                <span className="m-pic">{l.icon}</span><span className="m-corps"><span>{l.label}</span></span>
+                {l.badge && nbBilans > 0 && <span className="m-compte" data-alerte="true" aria-label={nbBilans + ' sans synthèse'}>{nbBilans}</span>}<Chevron />
+              </Link>
+            ))}
+          </div>
+          <div className="m-groupe" style={{ ['--retrait' as any]: '58px' }}>
+            <Link href={REGLAGES.href} className="m-rang" onClick={() => setPlus(false)}><span className="m-pic">{REGLAGES.icon}</span><span className="m-corps"><span>Réglages</span></span><Chevron /></Link>
+            <button className="m-rang" onClick={handleLogout}><span className="m-pic">{IC.sortie}</span>Se déconnecter</button>
+          </div>
+        </Feuille>
+      </>)}
+      {isMobile ? (
+        <Feuille ouvert={recherche} onFermer={() => setRecherche(false)} titre="Rechercher un patient">
+          <label className="m-champ-recherche">{IC.recherche}<input ref={champ} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Nom ou prénom" aria-label="Nom ou prénom du patient" autoComplete="off" /></label>
+          <div style={{ minHeight: '45dvh' }}>
+            {cherche && resultats.length === 0 && <p className="m-vide">{patients.length ? 'Aucun patient à ce nom.' : 'Chargement…'}</p>}
+            {resultats.length > 0 && <div className="m-groupe">{resultats.map(p => (
+              <Link key={p.id} href={'/dashboard/patients/' + p.id} className="m-rang" onClick={() => setRecherche(false)}>
+                <span className="m-corps"><b>{p.nom} {p.prenom}</b>{p.date_naissance && <small>{p.date_naissance.slice(0, 10).split('-').reverse().join('/')}</small>}</span><Chevron />
+              </Link>
+            ))}</div>}
+          </div>
+        </Feuille>
+      ) : modaleRecherche}
     </div>
   )
 }

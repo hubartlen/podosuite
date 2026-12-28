@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
+import { BoutonApercu } from '@/components/mobile'
 import DocumentDevis, { eur2 } from '@/app/dashboard/devis/document-devis'
 
 const STATUTS: [string, string][] = [['brouillon', 'Brouillon'], ['envoye', 'Envoyé'], ['accepte', 'Accepté'], ['refuse', 'Refusé']]
@@ -216,6 +217,7 @@ export default function EditeurDevis() {
       <aside className="de-apercu" aria-label="Aperçu du document">
         <DocumentDevis devis={d} patient={patient} praticien={praticien} cabinet={cabinet} />
       </aside>
+      <BoutonApercu><DocumentDevis devis={d} patient={patient} praticien={praticien} cabinet={cabinet} /></BoutonApercu>
     </div>
   )
 }

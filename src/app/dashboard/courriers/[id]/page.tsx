@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
+import { BoutonApercu } from '@/components/mobile'
 import DocumentCourrier from '@/app/dashboard/courriers/document-courrier'
 import { TYPES_COURRIER, typeDe, nomPatient } from '@/lib/courriers'
 
@@ -216,6 +217,7 @@ function Editeur() {
       <aside className="ce-apercu" aria-label="Aperçu du courrier">
         <DocumentCourrier c={c} patient={patient} praticien={praticien} cabinet={cabinet} />
       </aside>
+      <BoutonApercu><DocumentCourrier c={c} patient={patient} praticien={praticien} cabinet={cabinet} /></BoutonApercu>
     </div>
   )
 }

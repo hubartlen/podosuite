@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
+import { BoutonApercu } from '@/components/mobile'
 import DocumentOrdonnance from '@/app/dashboard/ordonnances/document-ordonnance'
 import { CSS_OR, EditeurLignes, Mentions } from '@/app/dashboard/ordonnances/editeur-lignes'
 
@@ -120,6 +121,7 @@ export default function EditeurOrdonnance() {
         <button className="or-bouton" style={{ alignSelf: 'flex-start', color: '#9a3b16' }} onClick={supprimer}>Supprimer cette ordonnance</button>
       </div>
       <aside className="or-apercu" aria-label="Aperçu"><DocumentOrdonnance o={o} patient={patient} praticien={praticien} cabinet={cabinet} /></aside>
+      <BoutonApercu><DocumentOrdonnance o={o} patient={patient} praticien={praticien} cabinet={cabinet} /></BoutonApercu>
     </div>
   )
 }

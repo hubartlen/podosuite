@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
+import { BandeSemaine, Chevron, Feuille, Puces, jourLong, useMobile } from '@/components/mobile'
 
 type Tarif = { designation: string; prix: number; ordre: number }
 type Cabinet = { id: string; nom: string; retrocession: number | null; tarifs: Tarif[] }
@@ -23,6 +24,8 @@ const heureDe = (f: any) => { if (f?.parent_id) return ''; const m = String(f?.c
 const parHeure = (l: any[]) => l.map((f, i) => ({ f, i })).sort((a, b) => (heureDe(a.f) || '99:99').localeCompare(heureDe(b.f) || '99:99') || a.i - b.i).map(x => x.f)
 
 export default function JournalRecettes() {
+  const mobile = useMobile()
+  const [ficheId, setFicheId] = useState<string | null>(null)
   const aujourdhui = iso(new Date())
   const [jour, setJour] = useState(aujourdhui)
   useEffect(() => { const p = new URLSearchParams(window.location.search).get('jour'); if (p && /^\d{4}-\d{2}-\d{2}$/.test(p)) setJour(p) }, [])
@@ -186,6 +189,7 @@ export default function JournalRecettes() {
     const { data, error } = await createClient().from('factures').insert(row).select(COLONNES).single()
     if (error) { setEtat('Erreur : ' + error.message); return }
     setFactures(fs => [...fs, data as Facture])
+    if (mobile) setFicheId((data as Facture).id)
   }
 
   const supprimer = async (f: Facture) => {
@@ -307,11 +311,125 @@ export default function JournalRecettes() {
 
   const changerMois = (delta: number) => setJour(iso(new Date(annee, mois + delta, 1)))
 
+  const dialogueRepartition = repartition && (
+              <div role="dialog" aria-modal="true" aria-label="Répartir le paiement" onClick={() => setRepartition(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(20,22,40,.45)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+                <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', color: 'var(--fg)', borderRadius: 12, padding: 22, width: 460, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left', fontSize: 14, fontWeight: 400 }}>
+                  <b style={{ fontSize: 17 }}>Répartir le paiement</b>
+                  <span style={{ color: 'var(--fg-3)', fontSize: 13 }}>{repartition.f.patient_nom}, total {fmtEur(repartition.f.total)}</span>
+                  {repartition.lignes.map((l: any, i: number) => (
+                    <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 34px', gap: 8 }}>
+                      <select value={l.mode} onChange={e => majRepartition(i, { mode: e.target.value })} aria-label="Moyen de paiement" style={{ font: 'inherit', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', color: 'var(--fg)' }}>
+                        {Array.from(new Set([...MODES_PAIEMENT, l.mode])).map(m => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                      <input inputMode="decimal" value={l.montant} onChange={e => majRepartition(i, { montant: e.target.value })} aria-label="Montant" style={{ font: 'inherit', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, textAlign: 'right', background: 'var(--surface)', color: 'var(--fg)' }} />
+                      <button type="button" aria-label="Retirer" disabled={repartition.lignes.length === 1} onClick={() => setRepartition((r: any) => ({ ...r, lignes: r.lignes.filter((_: any, j: number) => j !== i) }))} style={{ border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', cursor: 'pointer', color: 'var(--fg-2)' }}>✕</button>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => setRepartition((r: any) => ({ ...r, lignes: [...r.lignes, { mode: r.lignes.some((x: any) => x.mode === 'C2S') ? 'Carte bancaire' : 'C2S', montant: String(Math.max(0, resteRepartition())) }] }))} style={{ alignSelf: 'flex-start', font: 'inherit', fontSize: 13.5, padding: '7px 11px', border: '1px dashed var(--line)', borderRadius: 8, background: 'none', cursor: 'pointer', color: 'var(--fg-2)' }}>+ Ajouter un moyen de paiement</button>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: Math.abs(resteRepartition()) < 0.01 ? '#23633a' : '#b45309' }}>{Math.abs(resteRepartition()) < 0.01 ? 'Le total est entièrement réparti' : (resteRepartition() > 0 ? 'Reste à répartir : ' : 'Dépassement de ') + fmtEur(Math.abs(resteRepartition()))}</span>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <button type="button" onClick={() => setRepartition(null)} style={{ font: 'inherit', padding: '9px 14px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', cursor: 'pointer', color: 'var(--fg)' }}>Annuler</button>
+                    <button type="button" disabled={Math.abs(resteRepartition()) >= 0.01} onClick={enregistrerRepartition} style={{ font: 'inherit', fontWeight: 600, padding: '9px 14px', border: 'none', borderRadius: 8, background: 'var(--dark)', color: 'var(--on-dark)', cursor: 'pointer', opacity: Math.abs(resteRepartition()) >= 0.01 ? 0.5 : 1 }}>Enregistrer</button>
+                  </div>
+                </div>
+              </div>
+            )
+
+  if (mobile) {
+    const dc = decompte()
+    const lignes = regrouper(parHeure(lignesJour))
+    const f: any = factures.find(x => x.id === ficheId)
+    const rdvParJour: Record<string, number> = {}
+    factures.forEach((x: any) => { if (x.statut !== 'annulee' && !x.parent_id && dansFiltre(x)) rdvParJour[x.date_facture] = (rdvParJour[x.date_facture] || 0) + 1 })
+    const cab = f && cabinetDe(f)
+    const designation = f?.actes?.[0]?.designation ?? ''
+    const options: string[] = [...(cab?.tarifs.map((t: Tarif) => t.designation) ?? [])]
+    if (designation && !options.includes(designation)) options.unshift(designation)
+    const mode = f?.mode_paiement || ''
+    const annulee = f?.statut === 'annulee'
+    return (
+      <div className="m-page" style={{ gap: 16 }}>
+        <BandeSemaine jour={jour} onJour={setJour} nombre={j => rdvParJour[j] || 0} />
+        {cabinets.length > 1 && <Puces label="Cabinet" valeur={filtre} onChange={setFiltre} options={[['tous', 'Tous les cabinets'], ...cabinets.map(c => [c.nom, c.nom] as [string, string])]} />}
+
+        <section className="m-section">
+          <header><h2>{jourLong(jour)}</h2></header>
+          <div className="m-encaisse">
+            <div><strong>{fmtEur(dc.valide)}</strong><span className="m-doux m-nb">sur {fmtEur(dc.prevu)}</span></div>
+            <div className="m-piste"><i style={{ width: (dc.prevu ? Math.min(100, dc.valide / dc.prevu * 100) : 0) + '%' }} /></div>
+            <span className="m-doux">{dc.total ? dc.nb + ' venu' + (dc.nb > 1 ? 's' : '') + ' sur ' + dc.total + ', ma part prévue ' + euros(part) : 'Rien à encaisser'}</span>
+          </div>
+          <p className="m-etat" aria-live="polite" style={{ minHeight: 19 }}>{etat}</p>
+        </section>
+
+        <section className="m-section" style={{ marginTop: -14 }}>
+          <header><h2>Patients du jour</h2><button className="m-texte" onClick={ajouter} disabled={!userId}>Ajouter</button></header>
+          <div className="m-groupe">
+            {loading ? <p className="m-vide" style={{ margin: 0 }}>Chargement…</p> : lignes.length === 0 ? <p className="m-vide" style={{ margin: 0 }}>Aucune recette ce jour. Touche « Ajouter » pour en saisir une.</p> : lignes.map((x: any) => (
+              <div key={x.id} className="m-prise" data-annulee={x.statut === 'annulee'}>
+                <button className="m-coche" aria-pressed={!!x.present} disabled={x.statut === 'annulee'} aria-label={(x.present ? 'Présence validée, ' : 'Valider la présence de ') + (x.patient_nom || 'ce patient')} onClick={() => basculerPresence(x)}>
+                  <i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></i>
+                </button>
+                <button className="m-rang" onClick={() => setFicheId(x.id)}>
+                  <span className="m-corps"><b>{x.patient_nom || 'Patient à préciser'}</b><small>{[heureDe(x), x.actes?.map((a: Acte) => a.designation).join(', ') || 'Acte à choisir', x.mode_paiement].filter(Boolean).join(', ')}</small></span>
+                  <b className={'m-nb' + (Number(x.total) ? '' : ' m-ambre')}>{euros(Number(x.total || 0))}</b><Chevron />
+                </button>
+              </div>
+            ))}
+          </div>
+          {lignes.length > 0 && (
+            <div className="m-deux">
+              <button className="m-principal" onClick={toutValider} disabled={!lignesJour.some((x: any) => x.statut !== 'annulee' && !x.present)}>Tout valider</button>
+              <button className="m-second" onClick={() => facturer(lignesJour)}>Factures du jour</button>
+            </div>
+          )}
+        </section>
+
+        {Object.keys(paiementsJour).length > 0 && (
+          <section className="m-section">
+            <h2>Règlements du jour</h2>
+            <div className="m-groupe">{Object.entries(paiementsJour).sort((a, b) => b[1] - a[1]).map(([m, v]) => <div key={m} className="m-rang"><span className="m-corps"><span>{m}</span></span><b className="m-nb">{euros(v)}</b></div>)}</div>
+          </section>
+        )}
+        <section className="m-section">
+          <h2>{MOIS[mois]} {annee}</h2>
+          <div className="m-groupe">
+            <div className="m-rang"><span className="m-corps"><span>Total</span></span><b className="m-nb">{eurosRonds(totalMois)}</b></div>
+            <div className="m-rang"><span className="m-corps"><span>Ma part</span></span><b className="m-nb">{eurosRonds(partMois)}</b></div>
+            <div className="m-rang"><span className="m-corps"><span>Moyenne par jour</span><small>{joursTravailles} jours travaillés</small></span><b className="m-nb">{eurosRonds(moyenne)}</b></div>
+          </div>
+        </section>
+
+        <Feuille ouvert={!!f} onFermer={() => setFicheId(null)} titre={f?.patient_nom || 'Recette'}>
+          {f && (<>
+            <div className="m-groupe">
+              <label className="m-ligne-champ"><span>Patient</span><input value={f.patient_nom ?? ''} placeholder="Nom et prénom" autoComplete="off" onChange={e => modifierLocal(f.id, { patient_nom: e.target.value })} onBlur={e => enregistrer(f.id, { patient_nom: e.target.value })} /></label>
+              <label className="m-ligne-champ"><span>Cabinet</span><select value={f.cabinet ?? ''} onChange={e => changerCabinet(f, e.target.value)}><option value="">Non précisé</option>{cabinets.map(c => <option key={c.id} value={c.nom}>{c.nom}</option>)}</select></label>
+              {(f.actes?.length ?? 0) <= 1
+                ? <label className="m-ligne-champ"><span>Acte</span><select value={designation} onChange={e => changerActe(f, e.target.value)}><option value="">Choisir un acte</option>{options.map(o => <option key={o} value={o}>{o}</option>)}</select></label>
+                : <div className="m-ligne-champ"><span>Actes</span><span className="m-doux" style={{ marginLeft: 'auto', textAlign: 'right' }}>{f.actes.map((a: Acte) => a.designation).join(', ')}</span></div>}
+              <label className="m-ligne-champ"><span>Paiement</span><select value={mode} onChange={e => enregistrer(f.id, { mode_paiement: e.target.value })}>{!mode && <option value="">Non précisé</option>}{(!mode || PAIEMENTS.includes(mode) ? PAIEMENTS : [mode, ...PAIEMENTS]).map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+              <label className="m-ligne-champ"><span>Montant en euros</span><input type="number" inputMode="decimal" step="0.01" value={f.total ?? 0} onFocus={e => e.target.select()} onChange={e => modifierLocal(f.id, { total: parseFloat(e.target.value) || 0 })} onBlur={() => enregistrerMontant(f)} /></label>
+            </div>
+            <button className="m-principal" disabled={annulee} onClick={() => facturer([f])}>{String(f.numero).startsWith('FAC-') ? 'Télécharger la facture' : 'Créer la facture'}</button>
+            <div className="m-groupe">
+              {f.patient_id && <a className="m-rang" href={'/dashboard/patients/' + f.patient_id}><span className="m-corps"><span>Fiche patient</span></span><Chevron /></a>}
+              <button className="m-rang" disabled={annulee} onClick={() => { setFicheId(null); ouvrirRepartition(f) }}><span className="m-corps"><span>Répartir le paiement</span><small>C2S, tiers payant, carte…</small></span><Chevron /></button>
+              <button className="m-rang" onClick={() => enregistrer(f.id, { statut: annulee ? 'payee' : 'annulee' })}>{annulee ? 'Rétablir la recette' : 'Annuler la recette'}</button>
+              <button className="m-rang m-danger" onClick={() => supprimer(f)}>Supprimer la recette</button>
+            </div>
+          </>)}
+        </Feuille>
+        {dialogueRepartition}
+      </div>
+    )
+  }
+
   return (
     <div className="jr">
       <style>{`
         .jr{--ink:var(--dark);--sable:var(--accent);--lin:var(--bg);--grege:var(--line);--taupe:var(--fg-3);--brun:var(--fg-2);--ambre:#b45309;
-          padding:36px 40px 48px;max-width:1320px;margin:0 auto;font-family:Inter,sans-serif;color:var(--ink)}
+          padding:36px 40px 48px;width:100%;max-width:1320px;margin:0 auto;font-family:Inter,sans-serif;color:var(--ink)}
         .jr *:focus-visible{outline:2px solid var(--sable);outline-offset:2px}
         .jr-tete{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:28px}
         .jr-titre{font-family:'Playfair Display',serif;font-size:32px;font-weight:400;margin:0;letter-spacing:-.01em}
@@ -461,29 +579,7 @@ export default function JournalRecettes() {
               <h2 className="jr-date">{titreJour}</h2>
               <div className="jr-etat" aria-live="polite">{etat}</div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>{lignesJour.some((f: any) => f.statut !== 'annulee') && <span style={{ fontSize: 13, color: lignesJour.every((f: any) => f.statut === 'annulee' || f.present) ? '#23633a' : '#b45309', fontWeight: 600 }}>{lignesJour.filter((f: any) => f.statut !== 'annulee' && f.present).length} / {lignesJour.filter((f: any) => f.statut !== 'annulee').length} venus, {fmtEur(decompte().valide)}</span>}{repartition && (
-              <div role="dialog" aria-modal="true" aria-label="Répartir le paiement" onClick={() => setRepartition(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(20,22,40,.45)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-                <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', color: 'var(--fg)', borderRadius: 12, padding: 22, width: 460, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left', fontSize: 14, fontWeight: 400 }}>
-                  <b style={{ fontSize: 17 }}>Répartir le paiement</b>
-                  <span style={{ color: 'var(--fg-3)', fontSize: 13 }}>{repartition.f.patient_nom}, total {fmtEur(repartition.f.total)}</span>
-                  {repartition.lignes.map((l: any, i: number) => (
-                    <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 34px', gap: 8 }}>
-                      <select value={l.mode} onChange={e => majRepartition(i, { mode: e.target.value })} aria-label="Moyen de paiement" style={{ font: 'inherit', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', color: 'var(--fg)' }}>
-                        {Array.from(new Set([...MODES_PAIEMENT, l.mode])).map(m => <option key={m} value={m}>{m}</option>)}
-                      </select>
-                      <input inputMode="decimal" value={l.montant} onChange={e => majRepartition(i, { montant: e.target.value })} aria-label="Montant" style={{ font: 'inherit', padding: '8px 10px', border: '1px solid var(--line)', borderRadius: 8, textAlign: 'right', background: 'var(--surface)', color: 'var(--fg)' }} />
-                      <button type="button" aria-label="Retirer" disabled={repartition.lignes.length === 1} onClick={() => setRepartition((r: any) => ({ ...r, lignes: r.lignes.filter((_: any, j: number) => j !== i) }))} style={{ border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', cursor: 'pointer', color: 'var(--fg-2)' }}>✕</button>
-                    </div>
-                  ))}
-                  <button type="button" onClick={() => setRepartition((r: any) => ({ ...r, lignes: [...r.lignes, { mode: r.lignes.some((x: any) => x.mode === 'C2S') ? 'Carte bancaire' : 'C2S', montant: String(Math.max(0, resteRepartition())) }] }))} style={{ alignSelf: 'flex-start', font: 'inherit', fontSize: 13.5, padding: '7px 11px', border: '1px dashed var(--line)', borderRadius: 8, background: 'none', cursor: 'pointer', color: 'var(--fg-2)' }}>+ Ajouter un moyen de paiement</button>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: Math.abs(resteRepartition()) < 0.01 ? '#23633a' : '#b45309' }}>{Math.abs(resteRepartition()) < 0.01 ? 'Le total est entièrement réparti' : (resteRepartition() > 0 ? 'Reste à répartir : ' : 'Dépassement de ') + fmtEur(Math.abs(resteRepartition()))}</span>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                    <button type="button" onClick={() => setRepartition(null)} style={{ font: 'inherit', padding: '9px 14px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', cursor: 'pointer', color: 'var(--fg)' }}>Annuler</button>
-                    <button type="button" disabled={Math.abs(resteRepartition()) >= 0.01} onClick={enregistrerRepartition} style={{ font: 'inherit', fontWeight: 600, padding: '9px 14px', border: 'none', borderRadius: 8, background: 'var(--dark)', color: 'var(--on-dark)', cursor: 'pointer', opacity: Math.abs(resteRepartition()) >= 0.01 ? 0.5 : 1 }}>Enregistrer</button>
-                  </div>
-                </div>
-              </div>
-            )}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>{lignesJour.some((f: any) => f.statut !== 'annulee') && <span style={{ fontSize: 13, color: lignesJour.every((f: any) => f.statut === 'annulee' || f.present) ? '#23633a' : '#b45309', fontWeight: 600 }}>{lignesJour.filter((f: any) => f.statut !== 'annulee' && f.present).length} / {lignesJour.filter((f: any) => f.statut !== 'annulee').length} venus, {fmtEur(decompte().valide)}</span>}{dialogueRepartition}
             <button className="jr-lien" onClick={toutValider} disabled={!lignesJour.some((f: any) => f.statut !== 'annulee' && !f.present)}>Tout valider</button><button className="jr-lien" onClick={() => facturer(lignesJour)} disabled={!lignesJour.length}>Factures du jour (PDF)</button><button className="jr-principal" onClick={ajouter} disabled={!userId}>+ Ajouter une recette</button></div>
           </div>
 
@@ -523,7 +619,7 @@ export default function JournalRecettes() {
                         {options.map(o => <option key={o} value={o}>{o}</option>)}
                       </select>
                     ) : (
-                      <span className="jr-multi">{f.actes!.map(a => a.designation).join(', ')}</span>
+                      <span className="jr-multi">{f.actes!.map((a: Acte) => a.designation).join(', ')}</span>
                     )}
                     <select className="jr-champ" value={mode} onChange={e => enregistrer(f.id, { mode_paiement: e.target.value })} aria-label="Paiement">
                       {!mode && <option value="">Non précisé</option>}

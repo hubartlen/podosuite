@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
+import { Puces, useMobile } from '@/components/mobile'
 
 const IMPRESSION = false
 
@@ -35,6 +36,7 @@ const CHAMPS: [string, string, string?][] = [
 export default function FichePatient() {
   const { id } = useParams() as { id: string }
   const router = useRouter()
+  const mobile = useMobile()
   const [uid, setUid] = useState('')
   const [p, setP] = useState<any>(null)
   const [praticien, setPraticien] = useState<any>(null)
@@ -178,8 +180,7 @@ export default function FichePatient() {
   const pastille = (type: string) => <span className="fp-type" style={{ background: TYPES[type].fond, color: TYPES[type].texte }}>{TYPES[type].lib}</span>
   const ONGLETS: [string, string][] = [['suivi', 'Suivi'], ['factures', 'Factures (' + factures.length + ')'], ['bilans', 'Bilans (' + bilans.length + ')'], ['ordonnances', 'Ordonnances (' + ordos.length + ')'], ['devis', 'Devis (' + devis.length + ')'], ['photos', 'Photos (' + photos.length + ')']]
 
-  return (
-    <div className="fp">
+  const style = (
       <style>{`
         .fp{padding:24px 32px 60px;max-width:1360px;margin:0 auto;font-family:Inter,sans-serif;color:var(--fg);display:flex;flex-direction:column;gap:18px;box-sizing:border-box;font-size:13.5px}
         .fp *:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -246,49 +247,10 @@ export default function FichePatient() {
         @media (max-width:1150px){.fp-grille{grid-template-columns:1fr}.fp-chiffres{grid-template-columns:repeat(3,minmax(0,1fr))}.fp-chiffres>div:nth-child(3){border-right:none}.fp-chiffres>div:nth-child(n+4){border-top:1px solid var(--line-2)}}
         @media (max-width:640px){.fp{padding:16px 12px 90px}.fp-nom{font-size:24px}.fp-chiffres{grid-template-columns:repeat(2,minmax(0,1fr))}.fp-chiffres>div{border-right:none;border-top:1px solid var(--line-2)}.fp-ev{grid-template-columns:70px 14px minmax(0,1fr)}.fp-table .fp-cache{display:none}}
       `}</style>
-
-      <Link href="/dashboard/patients" className="fp-retour">← Patients</Link>
-
-      <header className="fp-tete">
-        <div className="fp-ident">
-          <div className="fp-avatar" aria-hidden="true">{initiales}</div>
-          <div style={{ minWidth: 0 }}>
-            <h1 className="fp-nom">{[civ, p.nom, p.prenom].filter(Boolean).join(' ')}</h1>
-            <div className="fp-infos">
-              {age !== null && <span>{age} ans, {p.sexe === 'M' ? 'né' : 'née'} le {jour(p.date_naissance)}</span>}
-              {p.telephone && <a href={'tel:' + String(p.telephone).replace(/\s/g, '')}>{p.telephone}</a>}
-              {p.email && <a href={'mailto:' + p.email}>{p.email}</a>}
-              {p.mutuelle && <span>{p.mutuelle}</span>}
-              {!age && !p.telephone && !p.email && <span>Fiche à compléter dans les informations à droite</span>}
-            </div>
-          </div>
-        </div>
-        <div className="fp-actions">
-          <Link className="fp-btn fp-btn-p" href={'/dashboard/bilans/nouveau?patient=' + id}>Nouveau bilan</Link>
-          <Link className="fp-btn" href={'/dashboard/ordonnances/nouvelle?patient=' + id}>Ordonnance</Link>
-          <Link className="fp-btn fp-btn-a" href={'/dashboard/factures/new?patient=' + id}>Facture</Link>
-          <Link className="fp-btn" href={'/dashboard/devis/nouveau?patient=' + id}>Devis</Link>
-          <Link className="fp-btn" href={'/dashboard/patients/' + id + '/photos'}>Photos</Link>
-        </div>
-      </header>
-
-      <section className="fp-chiffres" aria-label="Chiffres du patient">
-        <div><span>Visites</span><b>{factures.length}</b></div>
-        <div><span>Total facturé</span><b>{eurRond(total)}</b></div>
-        <div><span>Dernière visite</span><b>{derniere ? jour(derniere.date_facture) : 'Aucune'}</b><small>{derniere ? actes(derniere) : ''}</small></div>
-        <div><span>Patient depuis</span><b>{premiere ? jour(premiere.date_facture) : jour(p.created_at)}</b></div>
-        <div><span>À facturer</span><b style={{ color: aFacturer ? '#b45309' : undefined }}>{aFacturer}</b><small>{aFacturer ? 'recette' + (aFacturer > 1 ? 's' : '') + ' importée' + (aFacturer > 1 ? 's' : '') : 'tout est facturé'}</small></div>
-      </section>
-
-      {etat && <p style={{ margin: 0, fontSize: 12.5, color: 'var(--fg-3)' }} aria-live="polite">{etat}</p>}
-
-      <div className="fp-grille">
-        <section className="fp-carte">
-          <div className="fp-onglets" role="tablist">
-            {ONGLETS.map(([k, l]) => <button key={k} role="tab" aria-selected={onglet === k} onClick={() => setOnglet(k)}>{l}</button>)}
-          </div>
+  )
+  const contenu = (
           <div className="fp-corps">
-            {onglet === 'suivi' && (evenements.length === 0 ? <p className="fp-vide">Rien pour le moment. Ajoute une note à droite, ou crée un bilan.</p> : evenements.map(e => (
+            {onglet === 'suivi' && (evenements.length === 0 ? <p className="fp-vide">Rien pour le moment. {mobile ? 'Ajoute une note' : 'Ajoute une note à droite'}, ou crée un bilan.</p> : evenements.map(e => (
               <div key={e.cle} className="fp-ev">
                 <div className="fp-ev-date">{jour(e.date)}</div>
                 <div className="fp-ev-trait"><i style={{ background: TYPES[e.type].texte }} /></div>
@@ -406,16 +368,15 @@ export default function FichePatient() {
               </>
             ))}
           </div>
-        </section>
-
-        <aside className="fp-cote">
+  )
+  const blocNotes = (
           <section className="fp-carte fp-bloc" aria-label="Notes">
             <h2>Notes</h2>
             {!notesOk ? <p style={{ margin: 0, color: 'var(--fg-3)' }}>Les notes seront disponibles dès que la table des notes aura été créée dans Supabase.</p> : (<>
               <textarea className="fp-zone" value={note} onChange={e => setNote(e.target.value)} placeholder="Ajouter une note sur ce patient…"
                 onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ajouterNote() } }} aria-label="Nouvelle note" />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>Cmd + Entrée pour enregistrer</span>
+                <span style={{ fontSize: 12, color: 'var(--fg-3)' }}>{mobile ? '' : 'Cmd + Entrée pour enregistrer'}</span>
                 <button className="fp-btn fp-btn-p" style={{ padding: '7px 12px' }} disabled={!note.trim()} onClick={ajouterNote}>Enregistrer</button>
               </div>
               {notesTriees.map(n => (
@@ -440,6 +401,8 @@ export default function FichePatient() {
             </>)}
           </section>
 
+  )
+  const blocInfos = (
           <section className="fp-carte fp-bloc" aria-label="Informations">
             <h2>Informations</h2>
             {CHAMPS.map(([champ, lib, type]) => (
@@ -457,6 +420,101 @@ export default function FichePatient() {
               </div>
             ))}
           </section>
+  )
+
+  if (mobile) {
+    const tel = String(p.telephone || '').replace(/[^\d+]/g, '')
+    const pic = (d: React.ReactNode) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+    return (
+      <div className="m-page" style={{ gap: 16 }}>
+        {style}
+        <header className="m-ident">
+          <span className="m-initiales" aria-hidden="true">{initiales}</span>
+          <div style={{ minWidth: 0 }}>
+            <h1>{[civ, p.nom, p.prenom].filter(Boolean).join(' ')}</h1>
+            <span className="m-doux">{age !== null ? age + ' ans, ' + (p.sexe === 'M' ? 'né' : 'née') + ' le ' + jour(p.date_naissance) : 'Date de naissance à compléter'}</span>
+          </div>
+        </header>
+        {(tel || p.email) && (
+          <div className="m-contacts">
+            {tel && <a href={'tel:' + tel}>{pic(<path d="M6 3h3l2 5-2.5 1.8a12 12 0 005.7 5.7L16 13l5 2v3a3 3 0 01-3 3A15 15 0 013 6a3 3 0 013-3z" />)}Appeler</a>}
+            {tel && <a href={'sms:' + tel}>{pic(<path d="M4 5h16v11H9l-5 4z" />)}Message</a>}
+            {p.email && <a href={'mailto:' + p.email}>{pic(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 6.5L12 13l8.5-6.5" /></>)}E-mail</a>}
+          </div>
+        )}
+        <div className="m-pile">
+          <div className="m-deux">
+            <Link className="m-principal" href={'/dashboard/bilans/nouveau?patient=' + id}>Nouveau bilan</Link>
+            <Link className="m-principal" href={'/dashboard/factures/new?patient=' + id}>Facturer</Link>
+          </div>
+          <div className="m-trois-b">
+            <Link className="m-second" href={'/dashboard/ordonnances/nouvelle?patient=' + id}>Ordonnance</Link>
+            <Link className="m-second" href={'/dashboard/devis/nouveau?patient=' + id}>Devis</Link>
+            <Link className="m-second" href={'/dashboard/patients/' + id + '/photos'}>Photo</Link>
+          </div>
+        </div>
+        <div className="m-groupe m-trois">
+          <div><span>Visites</span><b>{factures.length}</b></div>
+          <div><span>Total</span><b>{eurRond(total)}</b></div>
+          <div><span>À facturer</span><b className={aFacturer ? 'm-ambre' : ''}>{aFacturer}</b></div>
+        </div>
+        {etat && <p className="m-etat" aria-live="polite">{etat}</p>}
+        <Puces label="Dossier" valeur={onglet} onChange={setOnglet} options={[ONGLETS[0], ['notes', 'Notes' + (notes.length ? ' (' + notes.length + ')' : '')], ['infos', 'Informations'], ...ONGLETS.slice(1)]} />
+        {onglet === 'notes' ? blocNotes : onglet === 'infos' ? blocInfos : contenu}
+      </div>
+    )
+  }
+
+  return (
+    <div className="fp">
+      {style}
+
+      <Link href="/dashboard/patients" className="fp-retour">← Patients</Link>
+
+      <header className="fp-tete">
+        <div className="fp-ident">
+          <div className="fp-avatar" aria-hidden="true">{initiales}</div>
+          <div style={{ minWidth: 0 }}>
+            <h1 className="fp-nom">{[civ, p.nom, p.prenom].filter(Boolean).join(' ')}</h1>
+            <div className="fp-infos">
+              {age !== null && <span>{age} ans, {p.sexe === 'M' ? 'né' : 'née'} le {jour(p.date_naissance)}</span>}
+              {p.telephone && <a href={'tel:' + String(p.telephone).replace(/\s/g, '')}>{p.telephone}</a>}
+              {p.email && <a href={'mailto:' + p.email}>{p.email}</a>}
+              {p.mutuelle && <span>{p.mutuelle}</span>}
+              {!age && !p.telephone && !p.email && <span>Fiche à compléter dans les informations à droite</span>}
+            </div>
+          </div>
+        </div>
+        <div className="fp-actions">
+          <Link className="fp-btn fp-btn-p" href={'/dashboard/bilans/nouveau?patient=' + id}>Nouveau bilan</Link>
+          <Link className="fp-btn" href={'/dashboard/ordonnances/nouvelle?patient=' + id}>Ordonnance</Link>
+          <Link className="fp-btn fp-btn-a" href={'/dashboard/factures/new?patient=' + id}>Facture</Link>
+          <Link className="fp-btn" href={'/dashboard/devis/nouveau?patient=' + id}>Devis</Link>
+          <Link className="fp-btn" href={'/dashboard/patients/' + id + '/photos'}>Photos</Link>
+        </div>
+      </header>
+
+      <section className="fp-chiffres" aria-label="Chiffres du patient">
+        <div><span>Visites</span><b>{factures.length}</b></div>
+        <div><span>Total facturé</span><b>{eurRond(total)}</b></div>
+        <div><span>Dernière visite</span><b>{derniere ? jour(derniere.date_facture) : 'Aucune'}</b><small>{derniere ? actes(derniere) : ''}</small></div>
+        <div><span>Patient depuis</span><b>{premiere ? jour(premiere.date_facture) : jour(p.created_at)}</b></div>
+        <div><span>À facturer</span><b style={{ color: aFacturer ? '#b45309' : undefined }}>{aFacturer}</b><small>{aFacturer ? 'recette' + (aFacturer > 1 ? 's' : '') + ' importée' + (aFacturer > 1 ? 's' : '') : 'tout est facturé'}</small></div>
+      </section>
+
+      {etat && <p style={{ margin: 0, fontSize: 12.5, color: 'var(--fg-3)' }} aria-live="polite">{etat}</p>}
+
+      <div className="fp-grille">
+        <section className="fp-carte">
+          <div className="fp-onglets" role="tablist">
+            {ONGLETS.map(([k, l]) => <button key={k} role="tab" aria-selected={onglet === k} onClick={() => setOnglet(k)}>{l}</button>)}
+          </div>
+          {contenu}
+        </section>
+
+        <aside className="fp-cote">
+          {blocNotes}
+          {blocInfos}
         </aside>
       </div>
     </div>

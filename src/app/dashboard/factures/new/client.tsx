@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
+import { FeuilleApercu, useMobile } from '@/components/mobile'
 import ApercuFacture from './apercu'
 import { pdfFacture } from './pdf'
 
@@ -20,6 +21,8 @@ const ageDe = (d?: string | null) => {
 export default function NewFactureClient() {
   const sp = useSearchParams()
   const router = useRouter()
+  const mobile = useMobile()
+  const [voir, setVoir] = useState(false)
   const [uid, setUid] = useState('')
   const [praticien, setPraticien] = useState<any>(null)
   const [patients, setPatients] = useState<any[]>([])
@@ -123,6 +126,7 @@ export default function NewFactureClient() {
       }
       if (res.error || !res.data) throw new Error(res.error?.message || 'enregistrement impossible')
       setSaved(res.data); setEmailTo(patient.email || ''); setEnvoi('')
+      if (mobile) window.scrollTo({ top: 0 })
       if (imprimer) await telecharger(res.data)
     } catch (e: any) { setMessage('Erreur : ' + (e?.message || '')) }
     setEnCours(false)
@@ -212,7 +216,7 @@ export default function NewFactureClient() {
           </div>
         )}
       </div>
-      {message && <p className="nf-alerte" role="alert" style={{ margin: 0 }}>{message}</p>}
+      {message && <p className="nf-alerte" role="alert" ref={el => { if (mobile) el?.scrollIntoView({ block: 'center' }) }} style={{ margin: 0 }}>{message}</p>}
 
       <div className="nf-grille">
         <div className="nf-col">
@@ -228,7 +232,7 @@ export default function NewFactureClient() {
               </div>
             ) : (
               <>
-                <input className="nf-champ" autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Tape le nom ou le téléphone du patient…" aria-label="Rechercher le patient" />
+                <input className="nf-champ" autoFocus={!mobile} value={q} onChange={e => setQ(e.target.value)} placeholder="Tape le nom ou le téléphone du patient…" aria-label="Rechercher le patient" />
                 {q.trim() && (
                   <div className="nf-resultats">
                     {resultats.map(p => (
@@ -321,6 +325,16 @@ export default function NewFactureClient() {
           </div>
         </aside>
       </div>
+      {mobile && (<>
+        <div className="m-barre-action">
+          <div><small>Total</small><strong>{eur(total)}</strong></div>
+          <button className="m-second" onClick={() => setVoir(true)}>Aperçu</button>
+          {saved
+            ? <button className="m-principal" onClick={() => telecharger(saved)}>PDF</button>
+            : <button className="m-principal" disabled={enCours} onClick={() => enregistrer(false)}>{enCours ? 'Un instant…' : 'Enregistrer'}</button>}
+        </div>
+        <FeuilleApercu ouvert={voir} onFermer={() => setVoir(false)}><ApercuFacture facture={apercu} patient={patient} praticien={praticien} cabinet={cabinet} /></FeuilleApercu>
+      </>)}
     </div>
   )
 }

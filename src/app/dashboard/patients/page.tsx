@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
+import { Chevron, Segments, useMobile } from '@/components/mobile'
 
 const IMPRESSION = false
 
@@ -24,6 +25,7 @@ const grouper = (liste: any[]) => {
 const STATUTS_DEVIS: Record<string, string> = { brouillon: 'Brouillon', envoye: 'Envoyé', accepte: 'Accepté', refuse: 'Refusé', facture: 'Facturé' }
 
 export default function Patients() {
+  const mobile = useMobile()
   const [uid, setUid] = useState('')
   const [praticien, setPraticien] = useState<any>(null)
   const [patients, setPatients] = useState<any[]>([])
@@ -122,6 +124,68 @@ export default function Patients() {
   const resumeOrdo = (o: any) => {
     const t = (o.lignes || []).map((l: any) => (l.produit || l.posologie || '').trim()).filter(Boolean).join(', ')
     return t.length > 48 ? t.slice(0, 48) + '…' : t || 'Ordonnance'
+  }
+
+  if (mobile) {
+    const auj = iso(new Date())
+    // Les rendez-vous à venir ne comptent pas comme une visite déjà faite.
+    const visites = liste.map(l => ({ ...l, vu: l.factures.find((x: any) => x.date_facture <= auj), prochain: [...l.factures].reverse().find((x: any) => x.date_facture > auj) }))
+    if (tri === 'recent') visites.sort((a, b) => String(b.vu?.date_facture || '').localeCompare(String(a.vu?.date_facture || '')) || norm(a.p.nom).localeCompare(norm(b.p.nom)))
+    const rubrique = (l: any) => {
+      if (tri === 'nom') return norm(l.p.nom).charAt(0).toUpperCase() || '#'
+      if (!l.vu) return 'Pas encore venus'
+      if (l.vu.date_facture === auj) return 'Aujourd’hui'
+      const t = new Date(l.vu.date_facture + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+      return t.charAt(0).toUpperCase() + t.slice(1)
+    }
+    const groupes: { titre: string; lignes: any[] }[] = []
+    visites.slice(0, limite).forEach(l => {
+      const t = rubrique(l)
+      if (groupes[groupes.length - 1]?.titre === t) groupes[groupes.length - 1].lignes.push(l)
+      else groupes.push({ titre: t, lignes: [l] })
+    })
+    return (
+      <div className="m-page" style={{ gap: 16 }}>
+        <div className="m-colle">
+          <label className="m-champ-recherche">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <input type="search" value={q} onChange={e => { setQ(e.target.value); setLimite(60) }} placeholder="Nom, téléphone ou naissance" aria-label="Rechercher un patient" autoComplete="off" />
+          </label>
+          <Segments label="Filtrer" valeur={filtre} onChange={v => { setFiltre(v); setLimite(60) }} options={[['tous', 'Tous'], ['mois', 'Vus ce mois'], ['relancer', 'À relancer']]} />
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '-8px 0' }}>
+          <span className="m-doux">{pret ? liste.length + ' patient' + (liste.length > 1 ? 's' : '') : 'Chargement…'}</span>
+          <button className="m-texte" style={{ margin: 0 }} onClick={() => { setTri(tri === 'nom' ? 'recent' : 'nom'); setLimite(60) }}>{tri === 'nom' ? 'Trier par visite' : 'Trier par nom'}</button>
+        </div>
+        {plan && plan.recettes > 0 && (
+          <div className="m-groupe" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <span><b>{plan.recettes} recette{plan.recettes > 1 ? 's' : ''}</b> sans fiche patient : {plan.aRelier} à rattacher, {plan.aCreer} fiche{plan.aCreer > 1 ? 's' : ''} à créer{plan.ambigus ? ', ' + plan.ambigus + ' à vérifier (homonymes)' : ''}.</span>
+            <button className="m-principal" onClick={relier} disabled={liaison}>{liaison ? 'Liaison…' : 'Relier maintenant'}</button>
+          </div>
+        )}
+        {etat && <p className="m-etat" aria-live="polite">{etat}</p>}
+        {pret && liste.length === 0 && <p className="m-vide">Aucun patient ne correspond.{recherche ? ' Vérifie l’orthographe ou crée sa fiche.' : ''}</p>}
+        {groupes.map((g, i) => (
+          <section key={g.titre + i} className="m-section">
+            <h2 style={{ fontSize: 17 }}>{g.titre}</h2>
+            <div className="m-groupe" style={{ ['--retrait' as any]: '66px' }}>
+              {g.lignes.map(l => {
+                const age = ageDe(l.p.date_naissance)
+                return (
+                  <Link key={l.p.id} href={'/dashboard/patients/' + l.p.id} className="m-rang">
+                    <span className="m-initiales" aria-hidden="true">{((l.p.prenom || '').charAt(0) + (l.p.nom || '').charAt(0)).toUpperCase()}</span>
+                    <span className="m-corps"><b>{l.p.nom} {l.p.prenom}</b><small>{[age !== null ? age + ' ans' : '', l.prochain ? 'prochain rendez-vous le ' + dateFr(l.prochain.date_facture).slice(0, 5) : l.vu ? 'vu le ' + dateFr(l.vu.date_facture).slice(0, 5) : ''].filter(Boolean).join(', ') || 'Fiche à compléter'}</small></span>
+                    <Chevron />
+                  </Link>
+                )
+              })}
+            </div>
+          </section>
+        ))}
+        {liste.length > limite && <button className="m-second" onClick={() => setLimite(n => n + 60)}>Afficher 60 patients de plus</button>}
+        {pret && liste.length === 0 && <Link href="/dashboard/patients/new" className="m-principal">Nouveau patient</Link>}
+      </div>
+    )
   }
 
   return (

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
+import { BoutonApercu } from '@/components/mobile'
 import DocumentOrdonnance from '@/app/dashboard/ordonnances/document-ordonnance'
 import { CSS_OR, EditeurLignes, Mentions } from '@/app/dashboard/ordonnances/editeur-lignes'
 
@@ -86,6 +87,7 @@ export default function EditeurModele() {
         </section>
       </div>
       <aside className="or-apercu" aria-label="Aperçu"><DocumentOrdonnance o={exemple} patient={null} praticien={praticien} cabinet={null} /></aside>
+      <BoutonApercu><DocumentOrdonnance o={exemple} patient={null} praticien={praticien} cabinet={null} /></BoutonApercu>
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
+import { Chevron, Puces, Segments, useMobile } from '@/components/mobile'
 
 const MOIS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']
 const MOIS_COURTS = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc']
@@ -76,6 +77,7 @@ const CSS = `
 
 export default function TableauDeBord() {
   const router = useRouter()
+  const mobile = useMobile()
   const [charge, setCharge] = useState(false)
   const [uid, setUid] = useState('')
   const [factures, setFactures] = useState<any[]>([])
@@ -94,7 +96,7 @@ export default function TableauDeBord() {
       setUid(id)
       const debut = `${new Date().getFullYear() - 1}-01-01`
       const [f, c, p, b] = await Promise.all([
-        supabase.from('factures').select('id, numero, date_facture, total, statut, cabinet, actes, patient_nom').eq('praticien_id', id).gte('date_facture', debut).order('date_facture').range(0, 4999),
+        supabase.from('factures').select('id, numero, date_facture, total, statut, cabinet, actes, patient_nom, patient_id, cle_import, parent_id').eq('praticien_id', id).gte('date_facture', debut).order('date_facture').range(0, 4999),
         supabase.from('cabinets').select('id, nom, retrocession').eq('praticien_id', id).order('created_at'),
         supabase.from('praticiens').select('prenom, retrocession, objectif_mensuel').eq('id', id).single(),
         supabase.from('bilans').select('id, date_bilan, donnees, patient:patients(nom, prenom)').eq('praticien_id', id).eq('format', 2),
@@ -189,6 +191,103 @@ export default function TableauDeBord() {
     const { error } = await createClient().from('praticiens').update({ objectif_mensuel: n }).eq('id', uid)
     if (error) { alert('Erreur : ' + error.message); return }
     setPrat((p: any) => ({ ...p, objectif_mensuel: n }))
+  }
+
+  if (mobile) {
+    const heureDe = (f: any) => { const x = String(f.cle_import || f.numero || '').match(/^DOC-\d{8}-(\d{2})(\d{2})/); return x && x[1] + x[2] !== '0000' ? x[1] + ':' + x[2] : '' }
+    const rdv = duJour.filter(f => !f.parent_id).sort((a, b) => (heureDe(a) || '99').localeCompare(heureDe(b) || '99'))
+    const seuil = new Date(maintenant.getTime() - 30 * 60000)
+    const hSeuil = iso(seuil) === auj ? String(seuil.getHours()).padStart(2, '0') + ':' + String(seuil.getMinutes()).padStart(2, '0') : '00:00'
+    const aVenir = rdv.filter(f => heureDe(f) && heureDe(f) >= hSeuil)
+    const montres = (aVenir.length ? aVenir : rdv).slice(0, 5)
+    const tache = (href: string, nom: string, n: number, detail?: string) => (
+      <Link href={href} className="m-rang"><span className="m-corps"><span>{nom}</span>{detail && <small>{detail}</small>}</span><span className="m-compte" data-alerte={n > 0}>{n}</span><Chevron /></Link>
+    )
+    const nomDe = (b: any) => { const x = pat(b); return [x?.prenom, x?.nom].filter(Boolean).join(' ') }
+    return (
+      <div className="m-page">
+        <section className="m-section">
+          <header><h2>{aVenir.length || !rdv.length ? 'À venir aujourd’hui' : 'Aujourd’hui'}</h2><span className="m-doux m-nb">{rdv.length ? rdv.length + ' rendez-vous' : ''}</span></header>
+          <div className="m-groupe">
+            {rdv.length === 0 && <p className="m-vide" style={{ margin: 0 }}>Aucun rendez-vous dans le Journal aujourd’hui.</p>}
+            {montres.map(f => {
+              const a = f.actes?.[0]?.designation || 'Acte à préciser'
+              return (
+                <Link key={f.id} href={f.patient_id ? '/dashboard/patients/' + f.patient_id : '/dashboard/comptabilite/journal'} className="m-rang m-rdv">
+                  <span className="m-h">{heureDe(f) || 'Libre'}</span>
+                  <span className="m-trait" style={{ background: couleurActe(a).barre }} />
+                  <span className="m-corps"><b>{f.patient_nom || f.numero}</b><small>{a}</small></span>
+                  <Chevron />
+                </Link>
+              )
+            })}
+            {rdv.length > 0 && <Link href="/dashboard/calendrier" className="m-rang"><span className="m-corps"><span>Voir toute la journée</span></span><Chevron /></Link>}
+          </div>
+        </section>
+
+        <section className="m-section">
+          <h2>Chiffre d’affaires</h2>
+          <Segments label="Période" valeur={periode} onChange={setPeriode} options={[['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année']]} />
+          {cabinets.length > 1 && <Puces label="Cabinet" valeur={filtre} onChange={setFiltre} options={[['tous', 'Tous les cabinets'], ...cabinets.map(c => [c.nom, c.nom] as [string, string])]} />}
+          <div className="m-ca">
+            <span className="m-ca-doux">{libelle.charAt(0).toUpperCase() + libelle.slice(1)}{meilleurMois ? ', meilleur mois de l’année' : ''}</span>
+            <span className="m-ca-chiffre">{eur(ca)}</span>
+            {periode === 'mois' && objectif > 0 && <div className="m-jauge"><i style={{ width: progression + '%' }} /></div>}
+            <div className="m-ca-ligne m-ca-doux">
+              <span>{periode === 'mois' && objectif > 0 ? `${progression} % de ${eur(objectif)}` : `${periodeF.length} actes`}</span>
+              {evolution !== null && <span>{evolution >= 0 ? '+' : ''}{evolution} % sur {libellePrec}</span>}
+            </div>
+            <div className="m-ca-bas">
+              <div><span>Ma part</span><b>{eur(part)}</b></div>
+              <div><span>Panier moyen</span><b>{eur(panier)}</b></div>
+              <div><span>Par jour travaillé</span><b>{eur(moyenneJour)}</b></div>
+            </div>
+          </div>
+          <div className="m-groupe">
+            <button className="m-rang" onClick={definirObjectif}>
+              <span className="m-corps"><span>Objectif mensuel</span><small>{!objectif ? 'À définir pour suivre ta progression' : reste > 0 ? (joursRestants ? `Encore ${eur(parJourRestant)} par jour sur ${joursRestants} jour${joursRestants > 1 ? 's' : ''}` : `Il reste ${eur(reste)} à faire`) : `Atteint, ${eur(caMois - objectif)} au-delà`}</small></span>
+              <span className="m-nb">{objectif ? eur(objectif) : ''}</span><Chevron />
+            </button>
+          </div>
+        </section>
+
+        <section className="m-section">
+          <h2>À traiter</h2>
+          <div className="m-groupe">
+            {tache('/dashboard/comptabilite/journal', 'Recettes à 0 € ce mois', zeros)}
+            {tache(sansSynthese.length === 1 ? `/dashboard/bilans/${sansSynthese[0].id}/saisie` : '/dashboard/bilans', 'Bilans sans synthèse', sansSynthese.length, sansSynthese.slice(0, 2).map(nomDe).join(', '))}
+            {controles.map(b => (
+              <Link key={b.id} href={`/dashboard/bilans/${b.id}/saisie`} className="m-rang"><span className="m-corps"><span>Contrôle des semelles, {nomDe(b)}</span><small>{new Date(`${b.donnees.semelles.controle}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</small></span><Chevron /></Link>
+            ))}
+          </div>
+        </section>
+
+        <section className="m-section">
+          <header><h2>Année {y}</h2><span className="m-doux m-nb">{eur(caAnnee)}, ma part {eur(partAnnee)}</span></header>
+          <div className="m-groupe m-barres" role="img" aria-label={'Chiffre d’affaires par mois : ' + parMois.map((v, i) => MOIS[i] + ' ' + eur(v)).join(', ')}>
+            {parMois.map((v, i) => <div key={i} data-on={i === m}><i style={{ height: v > 0 ? Math.max(3, v / maxMois * 98) : 3, opacity: v > 0 ? 1 : .2 }} /><span>{MOIS[i][0]}</span></div>)}
+          </div>
+        </section>
+
+        {parCabinet.length > 0 && (
+          <section className="m-section">
+            <header><h2>Par cabinet</h2><span className="m-doux">{libelle}</span></header>
+            <div className="m-groupe">
+              {parCabinet.map(c => <div key={c.nom} className="m-rang"><span className="m-corps"><span>{c.nom}</span><small>{c.actes} actes, ma part {c.part} %</small></span><b className="m-nb">{eur(c.ca)}</b></div>)}
+            </div>
+          </section>
+        )}
+
+        {actesListe.length > 0 && (
+          <section className="m-section">
+            <header><h2>Actes</h2><span className="m-doux">{libelle}</span></header>
+            <div className="m-groupe">
+              {actesListe.slice(0, 6).map(([a, v]) => <div key={a} className="m-rang"><span className="m-corps"><span>{a}</span><small>{v.n} fois</small></span><b className="m-nb">{eur(v.total)}</b></div>)}
+            </div>
+          </section>
+        )}
+      </div>
+    )
   }
 
   return (
